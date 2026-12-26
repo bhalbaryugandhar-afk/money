@@ -68,10 +68,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--inc);outline-of
 .pair span{font-size:13px;opacity:.65;font-weight:500}
 .pair strong{font-size:22px;font-weight:600;letter-spacing:-.02em}
 #safe{font-size:14px;opacity:.8;margin:0}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
-.seg{background:var(--soft);padding:4px;border-radius:14px;gap:4px}
-.seg button{border:0;background:transparent;color:var(--mute)}
-.seg button[aria-pressed=true]{background:var(--inc);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.seg,.seg2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:14px}
+.seg2{grid-template-columns:1fr 1fr}
+.seg,.seg2{background:var(--soft);padding:4px;border-radius:14px;gap:4px}
+.seg button,.seg2 button{border:0;background:transparent;color:var(--mute);padding:0 8px}
+.seg button:disabled,.seg2 button:disabled{opacity:.4;cursor:default}
+.seg2 button[aria-pressed=true],.seg button[data-t=split][aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.seg button[data-t=in][aria-pressed=true]{background:var(--inc);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .seg button[data-t=out][aria-pressed=true]{background:var(--brick);color:#fff}
 label{display:block;font-size:14px;color:var(--mute);margin-bottom:12px}
 input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--rule);border-radius:12px;background:var(--soft);padding:8px 12px;color:var(--ink);margin-top:4px}
@@ -87,6 +90,14 @@ input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--rule);bor
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .save{flex:1;background:var(--ink);border-color:var(--ink);color:var(--panel);font-weight:600}
 #msg{margin:10px 0 0;font-size:14px;color:var(--mute);min-height:1.2em}
+.prow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 44px;gap:8px;margin-bottom:8px}
+.prow input{margin:0}
+.prow button{padding:0;border-color:var(--rule);font-size:20px}
+.sfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.sfoot button{border-color:var(--rule);font-size:14px}
+.check{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:15px;min-height:44px}
+.check input{width:22px;min-height:22px;height:22px;margin:0;flex:none;accent-color:var(--inc)}
+[hidden]{display:none!important}
 </style>
 <section class="hero">
   <div class="panel read" aria-live="polite">
@@ -103,13 +114,28 @@ input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--rule);bor
     <div class="seg" role="group" aria-label="Entry type">
       <button type="button" data-t="out" aria-pressed="true">Expense</button>
       <button type="button" data-t="in" aria-pressed="false">Income</button>
+      <button type="button" data-t="split" aria-pressed="false">Split</button>
     </div>
-    <label for="amt">Amount</label>
+    <div class="seg2" id="who" role="group" aria-label="Who paid the bill" hidden>
+      <button type="button" data-w="in" aria-pressed="true">I paid</button>
+      <button type="button" data-w="out" aria-pressed="false">They paid</button>
+    </div>
+    <label for="amt" id="amtl">Amount</label>
     <div class="amt"><span>₹</span><input id="amt" inputmode="decimal" placeholder="0" aria-label="Amount in rupees"></div>
-    <p style="font-size:14px;color:var(--mute);margin:14px 0 6px">Category</p>
+    <div id="sbox" style="margin-top:14px" hidden>
+      <div id="inbox">
+        <p style="font-size:14px;color:var(--mute);margin:0 0 6px">Who owes you, and how much</p>
+        <div id="ppl"></div>
+        <div class="sfoot"><button type="button" id="addp">Add person</button><span id="mine" aria-live="polite"></span></div>
+      </div>
+      <label id="outbox">Who paid?<input id="payer" list="names" placeholder="Name"></label>
+      <datalist id="names"></datalist>
+      <label class="check"><input type="checkbox" id="cnt" checked><span id="cntl">Count my share as spending</span></label>
+    </div>
+    <p id="catl" style="font-size:14px;color:var(--mute);margin:14px 0 6px">Category</p>
     <div class="chips" id="chips"></div>
     <div class="two">
-      <label>Note<input id="note" placeholder="e.g. client name, shop, what for"></label>
+      <label><span id="notel">Note</span><input id="note" placeholder="e.g. client name, shop, what for"></label>
       <label>Date<input id="date" type="date"></label>
     </div>
     <div class="actions">
@@ -118,6 +144,44 @@ input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--rule);bor
     </div>
     <p id="msg" role="status"></p>
   </form>
+</section>
+
+<style>
+.owes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.owes div{display:flex;flex-direction:column}
+.owes span{font-size:14px;color:var(--mute)}
+.owes strong{font-size:clamp(24px,6vw,32px);line-height:1.2;text-align:left}
+.owes strong{font-weight:600;letter-spacing:-.02em;color:var(--inc)}
+.owes strong.o{color:var(--brick)}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.shead h2{margin:0}
+.shead .chips{margin:0}
+.grp{border-top:1px solid var(--line);padding:12px 0 6px}
+.gh{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.gh b{font-weight:600;font-size:18px;overflow-wrap:anywhere}
+.gh small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
+.gh .t{font-weight:600}
+.gh .o,.ln .num.o,#mine.o{color:var(--brick)}
+.ln{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 0;border-top:1px solid var(--rule);margin-top:8px}
+.ln+.ln{margin-top:0}
+.ln .w{flex:1 1 8em;overflow-wrap:anywhere}
+.ln small{display:block;font-size:14px;color:var(--mute)}
+.ln .num{font-weight:600;color:var(--inc)}
+.ln .ops,.gops{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.ln button,.gops button{min-height:40px;font-size:14px;border-color:var(--rule);background:var(--soft);padding:0 12px}
+.ln .ops{margin-left:auto}
+.gops{padding:4px 0 8px}
+.pf{flex:1 1 100%;display:flex;gap:8px}
+.pf input{margin:0;flex:1}
+#old{margin-top:14px}
+#old summary{cursor:pointer;min-height:44px;display:list-item;padding:10px 0;font-weight:500}
+</style>
+<section class="panel" id="splits" style="margin-bottom:16px">
+  <div class="shead"><h2>Pending splits</h2>
+    <div class="chips" id="sview" role="group" aria-label="Group splits by"><button type="button" data-v="person" aria-pressed="true">By person</button><button type="button" data-v="occ" aria-pressed="false">By occasion</button></div></div>
+  <div class="owes"><div><span>Owed to you</span><strong class="num" id="oin">₹0</strong></div><div><span>You owe</span><strong class="num o" id="oout">₹0</strong></div></div>
+  <div id="slist"></div>
+  <details id="old" hidden><summary id="oldt">Settled</summary><div id="oldlist"></div></details>
 </section>
 
 <style>
@@ -235,9 +299,11 @@ const dlab=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).t
 
 const KEY='ledger-v1';
 let all=[],month=today().slice(0,7),type='out',cat=OUT[0],editId=null,editCreated=0,q='',lastDel=null,toastT=0,loaded=true;
+let splits=[],view='person',part=null,sp=null;
 const newId=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const clean=x=>({id:String(x.id||newId()),type:x.type==='in'?'in':'out',amount:Math.round((Number(x.amount)||0)*100)/100,cat:String(x.cat||'Other'),note:String(x.note||'').slice(0,200),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:today(),month:'',created:Number(x.created)||Date.now()});
 const fix=r=>(r.month=r.date.slice(0,7),r);
+try{if(!localStorage.getItem(KEY)&&localStorage.getItem('yug-money-v1')){localStorage.setItem(KEY,localStorage.getItem('yug-money-v1'));const lb=localStorage.getItem('yug-money-v1-lastbackup');if(lb)localStorage.setItem(KEY+'-lastbackup',lb)}}catch(e){}
 function loadAll(){try{const raw=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(raw)?raw.map(clean).map(fix).filter(r=>r.amount>0):[]}catch(e){return null}}
 function saveAll(){try{localStorage.setItem(KEY,JSON.stringify(all));return true}catch(e){return false}}
 
@@ -245,8 +311,189 @@ function chips(){
   const list=type==='in'?IN:OUT;
   if(!list.includes(cat))cat=list[0];
   $('chips').innerHTML=list.map(c=>`<button type="button" aria-pressed="${c===cat}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
-  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===type));
-  $('savebtn').textContent=editId?'Save changes':(type==='in'?'Add income':'Add expense');
+  document.querySelectorAll('.seg button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.t===type);b.disabled=type==='split'?(!!sp&&(sp.edit||!!sp.conv)&&b.dataset.t!=='split'):(!!editId&&b.dataset.t==='split')});
+  $('savebtn').textContent=type==='split'?(sp&&sp.edit?'Save changes':'Save split'):editId?'Save changes':(type==='in'?'Add income':'Add expense');
+  splitForm();
+}
+/* --- splits ---
+   splits/{id}: dir 'in' = I paid, people owe me; dir 'out' = people[0] paid, I owe them.
+   tx = id of the expense that counts my share; orig = that expense's amount before it was split.
+   Kept on the phone beside the entries, under its own key, so entries saved by earlier versions are untouched. */
+const PKEY=KEY+'-splits';
+const cleanSplit=x=>{x=x||{};return{id:String(x.id||newId()),dir:x.dir==='out'?'out':'in',occ:String(x.occ||'Split').slice(0,120),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:today(),cat:String(x.cat||'Other'),total:r2(Number(x.total)||0),mine:r2(Number(x.mine)||0),
+  people:(Array.isArray(x.people)?x.people:[]).map(p=>({n:String(p&&p.n||'Someone').slice(0,40),amt:r2(Number(p&&p.amt)||0),paid:r2(Number(p&&p.paid)||0)})),cnt:!!x.cnt,tx:x.tx?String(x.tx):null,orig:r2(Number(x.orig)||0),created:Number(x.created)||Date.now()}};
+function loadSplits(){
+  let raw=null;try{raw=localStorage.getItem(PKEY);const l=JSON.parse(raw||'[]');if(!Array.isArray(l))throw 0;return l.map(cleanSplit).filter(s=>s.people.length)}
+  catch(e){try{if(raw)localStorage.setItem(PKEY+'-unreadable',raw)}catch(e2){}return null}
+}
+const saveSplits=()=>{try{localStorage.setItem(PKEY,JSON.stringify(splits));return true}catch(e){return false}};
+/* In the Sheet a split is one row plus one row per person, all with amount 0, so the script
+   already deployed can store them and they never add to any total. */
+const sheetRows=s=>{
+  const row=(id,o)=>({id,type:s.dir,amount:0,cat:'Split: '+s.occ,note:JSON.stringify(o),date:s.date,created:s.created});
+  return [row('split:'+s.id,{c:s.cat,t:s.total,m:s.mine,x:s.tx,o:s.orig,q:s.cnt?1:0,k:s.people.length})].concat(s.people.map((p,i)=>row('split:'+s.id+':'+i,{n:p.n,a:p.amt,p:p.paid})));
+};
+function fromSheet(rows){
+  const m={};rows.forEach(e=>{if(String(e.id).startsWith('split:'))m[e.id]=e});
+  const out=[];
+  Object.keys(m).filter(k=>k.split(':').length===2).forEach(k=>{
+    try{
+      const e=m[k],h=JSON.parse(e.note),people=[];
+      for(let i=0;i<h.k;i++){const p=JSON.parse(m[k+':'+i].note);people.push({n:p.n,amt:p.a,paid:p.p})}
+      out.push({id:k.slice(6),dir:e.type,occ:String(e.cat).replace(/^Split: /,''),date:e.date,cat:h.c,total:h.t,mine:h.m,people,cnt:!!h.q,tx:h.x,orig:h.o,created:e.created});
+    }catch(err){}
+  });
+  return out;
+}
+/* save entries and splits together: both are stored, or neither is */
+function commit(nAll,nSplits){
+  const a=all,b=splits;all=nAll;splits=nSplits;
+  if(!(saveSplits()&&saveAll())){all=a;splits=b;saveAll();saveSplits();return false}
+  const keep=new Set(all.map(x=>x.id)),had=new Set(a);
+  all.forEach(x=>{if(!had.has(x))queueUp(x)});a.forEach(x=>{if(!keep.has(x.id))queueDel(x.id)});
+  const ids=l=>l.flatMap(s=>sheetRows(s).map(x=>x.id)),hadS=new Set(b),now=new Set(ids(splits));
+  splits.forEach(s=>{if(!hadS.has(s))sheetRows(s).forEach(queueUp)});ids(b).forEach(id=>{if(!now.has(id))queueDel(id)});
+  render();safeUI();return true;
+}
+const put=(list,id,v)=>{const l=list.filter(x=>x.id!==id);return v?l.concat(v):l};
+const r2=n=>Math.round(n*100)/100;
+const toNum=v=>{const n=parseFloat(String(v??'').replace(/[₹,\s]/g,''));return n>0?r2(n):0};
+const due=p=>Math.max(0,r2(p.amt-p.paid));
+function newSplit(){sp={id:newId(),dir:'in',rows:[{n:'',amt:'',m:false,paid:0}],edit:false,conv:null,outPaid:0}}
+/* people you haven't typed an amount for share what is left equally with you */
+function shares(){
+  const total=toNum($('amt').value),fixed=r2(sp.rows.filter(x=>x.m).reduce((a,x)=>a+toNum(x.amt),0)),auto=sp.rows.filter(x=>!x.m);
+  const each=auto.length?Math.floor(Math.max(0,total-fixed)/(auto.length+1)*100+1e-6)/100:0;
+  auto.forEach(x=>x.amt=each?String(each):'');
+  return {total,mine:r2(total-fixed-each*auto.length)};
+}
+function drawRows(){
+  $('ppl').innerHTML=sp.rows.map((x,i)=>`<div class="prow"><input data-i="${i}" data-k="n" list="names" placeholder="Name" aria-label="Person ${i+1} name" value="${esc(x.n)}"><input data-i="${i}" data-k="amt" inputmode="decimal" placeholder="₹ share" aria-label="Person ${i+1} share in rupees" value="${esc(x.amt)}"><button type="button" data-r="${i}" aria-label="Remove person ${i+1}">×</button></div>`).join('');
+  calc();
+}
+function calc(){
+  if(!sp)return;
+  let mine;
+  if(sp.dir==='in'){
+    const c=shares();mine=c.mine;
+    $('ppl').querySelectorAll('[data-k=amt]').forEach(el=>{const x=sp.rows[el.dataset.i];if(x&&!x.m)el.value=x.amt});
+    $('mine').textContent=mine<0?`Shares are ${rs(-mine)} over the bill`:`Your share ${rs(mine)}`;
+    $('mine').className=mine<0?'o':'';
+  }else mine=toNum($('amt').value);
+  $('cntl').textContent=sp.conv?`Change this expense from ${rs(sp.conv.amount)} to my share, ${rs(Math.max(0,mine))}`:`Count my share, ${rs(Math.max(0,mine))}, as spending`;
+}
+function splitForm(){
+  const on=type==='split';
+  if(on&&!sp)newSplit();
+  $('who').hidden=$('sbox').hidden=!on;
+  const out=on&&sp.dir==='out';
+  $('inbox').hidden=out;$('outbox').hidden=!out;
+  $('amtl').textContent=on?(out?'My share':'Full bill'):'Amount';
+  $('notel').textContent=on?'Occasion':'Note';
+  $('note').placeholder=on?'e.g. Goa dinner, movie night':'e.g. client name, shop, what for';
+  $('catl').hidden=$('chips').hidden=on&&!$('cnt').checked;
+  if(!on)return;
+  document.querySelectorAll('#who button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.w===sp.dir);b.disabled=!!sp.conv});
+  drawRows();
+}
+const linked=s=>s.tx?all.find(x=>x.id===s.tx):null;
+const shareTx=(s,amount)=>fix({id:s.tx,type:'out',amount,cat:s.cat,note:s.occ,date:s.date,month:'',created:s.created});
+function openForm(txt){$('cancel').hidden=false;$('msg').textContent=txt;chips();$('f').scrollIntoView({behavior:'smooth',block:'start'})}
+function splitEntry(r){
+  resetForm();type='split';cat=r.cat;newSplit();sp.conv={id:r.id,amount:r.amount,created:r.created};
+  $('amt').value=r.amount;$('note').value=r.note;$('date').value=r.date;
+  openForm('Add who owes you for this bill.');
+}
+function editSplit(s){
+  resetForm();type='split';cat=s.cat;
+  sp={id:s.id,dir:s.dir,edit:true,conv:null,old:s,outPaid:s.dir==='out'?s.people[0].paid:0,
+    rows:s.dir==='in'?s.people.map(p=>({n:p.n,amt:String(p.amt),m:true,paid:p.paid})):[{n:'',amt:'',m:false,paid:0}]};
+  $('amt').value=s.dir==='in'?s.total:s.people[0].amt;$('payer').value=s.dir==='out'?s.people[0].n:'';
+  $('note').value=s.occ;$('date').value=s.date;$('cnt').checked=!!s.cnt&&(!!linked(s)||s.mine<=0);
+  openForm('Editing this split.');
+}
+function saveSplit(){
+  const say=(t,el)=>{$('msg').textContent=t;if(el)el.focus()};
+  const total=toNum($('amt').value),occ=$('note').value.trim().slice(0,120),date=$('date').value||today();
+  if(!total)return say('Enter an amount above zero.',$('amt'));
+  let people,mine;
+  if(sp.dir==='in'){
+    mine=shares().mine;
+    if(!sp.rows.length)return say('Add at least one person.');
+    const bad=sp.rows.findIndex(x=>!x.n.trim()),zero=sp.rows.findIndex(x=>!toNum(x.amt));
+    const at=(i,k)=>$('ppl').querySelector(`[data-i="${i}"][data-k=${k}]`);
+    if(bad>=0)return say('Add a name for each person, or remove the empty row.',at(bad,'n'));
+    if(mine<0)return say(`The shares add up to ${rs(-mine)} more than the bill.`);
+    if(zero>=0)return say('Enter a share for each person.',at(zero,'amt'));
+    people=sp.rows.map(x=>({n:x.n.trim().slice(0,40),amt:toNum(x.amt),paid:x.paid||0}));
+  }else{
+    const n=$('payer').value.trim().slice(0,40);
+    if(!n)return say('Enter who paid.',$('payer'));
+    mine=total;people=[{n,amt:total,paid:sp.outPaid}];
+  }
+  if(!occ)return say('Enter the occasion, so you can find it later.',$('note'));
+  const old=sp.old,cnt=$('cnt').checked,conv=cnt&&sp.conv?sp.conv:null,had=old&&linked(old);
+  const data={id:sp.id,dir:sp.dir,occ,date,cat,total,mine,people,cnt,created:old?old.created:(conv?conv.created:0)||Date.now(),
+    tx:cnt?(conv?conv.id:(old&&old.tx)||'s'+sp.id):null,orig:cnt?(conv?conv.amount:(old&&old.orig)||0):0};
+  let nAll=all;
+  if(cnt)nAll=put(all,data.tx,mine>0?shareTx(data,mine):null);
+  else if(had)nAll=put(all,old.tx,old.orig?shareTx({...data,tx:old.tx},old.orig):null);
+  const owed=r2(people.reduce((a,p)=>a+due(p),0)),n=people[0].n,dir=sp.dir;
+  if(!commit(nAll,put(splits,data.id,data)))return say('Couldn\'t save — phone storage may be full or blocked (private browsing?).');
+  month=date.slice(0,7);resetForm(true);render();
+  say(dir==='in'?`Saved. ${rs(owed)} to collect for ${occ}.`:`Saved. You owe ${n} ${rs(owed)}.`);
+}
+function toast(txt,undo){
+  lastDel=undo;$('tmsg').textContent=txt;$('undo').hidden=!undo;$('toast').hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;lastDel=null},7000);
+}
+const splitFail=()=>toast('Couldn\'t save — phone storage may be full.',null);
+function setPaid(s,i,paid,txt){
+  const next={...s,people:s.people.map((p,k)=>k===i?{...p,paid:r2(paid)}:p)};
+  part=null;if(sp&&sp.id===s.id){resetForm();$('msg').textContent=''}
+  if(commit(all,put(splits,s.id,next)))toast(txt,{s:[s.id,s]});else splitFail();
+}
+function delSplit(s){
+  const t=linked(s),back=s.orig&&(t||(s.cnt&&s.mine<=0));
+  const nAll=back?put(all,s.tx,t?{...t,amount:s.orig}:shareTx(s,s.orig)):t?put(all,t.id,null):all;
+  if(sp&&sp.id===s.id){resetForm();$('msg').textContent=''}
+  if(!commit(nAll,put(splits,s.id,null)))return splitFail();
+  toast(`Deleted split · ${s.occ}`+(back?`. The expense is back to ${rs(s.orig)}`:''),{s:[s.id,s],t:back||t?[s.tx,t]:null});
+}
+function line(s,i,title,sub){
+  const p=s.people[i],d=due(p),k=`data-s="${esc(s.id)}" data-i="${i}"`;
+  const some=d&&p.paid>0?`${rs(p.paid)} of ${rs(p.amt)} paid`:'',small=[sub,some].filter(Boolean).join(' · ');
+  const open=part&&part.id===s.id&&part.i===i;
+  return `<div class="ln"><span class="w">${esc(title)}${small?`<small>${esc(small)}</small>`:''}</span><span class="num ${s.dir==='out'&&d?'o':''}">${d?rs(d):rs(p.amt)+' paid'}</span><span class="ops">${d?`<button type="button" data-a="paid" ${k}>Mark paid</button><button type="button" data-a="part" aria-expanded="${!!open}" ${k}>Part paid</button>${view==='person'?`<button type="button" data-a="edit" ${k}>Edit</button>`:''}`:`<button type="button" data-a="unpay" ${k}>Not paid</button>`}</span>${d&&open?`<form class="pf"><input id="partamt" inputmode="decimal" placeholder="Amount paid now" aria-label="Amount paid now in rupees" value="${esc(part.v)}"><button>Save</button></form>`:''}</div>`;
+}
+function occGroup(s){
+  const d=r2(s.people.reduce((a,p)=>a+due(p),0)),k=`data-s="${esc(s.id)}"`;
+  return `<div class="grp"><div class="gh"><b>${esc(s.occ)}<small>${esc(slab(s.date))} · ${s.dir==='in'?`You paid ${rs(s.total)}, your share ${rs(s.mine)}`:`${esc(s.people[0].n)} paid`}</small></b><span class="t ${s.dir==='out'&&d?'o':''}">${d?(s.dir==='in'?rs(d)+' to collect':'You owe '+rs(d)):'Settled'}</span></div>${s.people.map((p,i)=>line(s,i,p.n,'')).join('')}<div class="gops"><button type="button" data-a="edit" ${k}>Edit split</button><button type="button" data-a="del" ${k}>Delete split</button></div></div>`;
+}
+const slab=d=>d.slice(0,4)===today().slice(0,4)?dlab(d):dlab(d)+' '+d.slice(0,4);
+function renderSplits(){
+  let a=0,b=0;const by=new Map(),names=new Map();
+  const srt=[...splits].sort((x,y)=>y.date.localeCompare(x.date)||y.created-x.created);
+  srt.forEach(s=>s.people.forEach((p,i)=>{
+    const key=p.n.trim().toLowerCase(),d=due(p);if(!names.has(key))names.set(key,p.n);
+    if(!d)return;
+    if(s.dir==='in')a+=d;else b+=d;
+    if(!by.has(key))by.set(key,{n:names.get(key),a:0,b:0,l:[]});
+    const g=by.get(key);g[s.dir==='in'?'a':'b']+=d;g.l.push([s,i]);
+  }));
+  $('oin').textContent=rs(a);$('oout').textContent=rs(b);
+  $('names').innerHTML=[...names.values()].map(n=>`<option value="${esc(n)}"></option>`).join('');
+  document.querySelectorAll('#sview button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===view));
+  const open=srt.filter(s=>s.people.some(due)),done=srt.filter(s=>!s.people.some(due));
+  let h;
+  if(!open.length)h=`<p class="empty">${done.length?'All settled. Nobody owes anything.':'No splits yet. Choose Split in the form above, or press Split on an expense you already logged.'}</p>`;
+  else if(view==='occ')h=open.map(occGroup).join('');
+  else h=[...by.values()].sort((x,y)=>Math.abs(y.a-y.b)-Math.abs(x.a-x.b)).map(g=>{
+    const net=r2(g.a-g.b),both=g.a&&g.b;
+    return `<div class="grp"><div class="gh"><b>${esc(g.n)}${both?`<small>Owes you ${rs(g.a)}, you owe ${rs(g.b)}</small>`:''}</b><span class="t ${net<0?'o':''}">${net>0?'Owes you '+rs(net):net<0?'You owe '+rs(-net):'Even'}${both&&net?' overall':''}</span></div>${g.l.map(([s,i])=>line(s,i,s.occ,slab(s.date)+(both?(s.dir==='in'?' · owes you':' · you owe'):''))).join('')}</div>`}).join('');
+  $('slist').innerHTML=h;
+  $('old').hidden=!done.length;$('oldt').textContent=`Settled · ${done.length}`;
+  $('oldlist').innerHTML=done.map(occGroup).join('');
 }
 function sum(rows,t){return rows.filter(r=>r.type===t).reduce((a,r)=>a+r.amount,0)}
 function byCat(rows,t,cats){const m={};rows.filter(r=>r.type===t).forEach(r=>m[r.cat]=(m[r.cat]||0)+r.amount);return Object.entries(m).sort((a,b)=>b[1]-a[1]).filter(e=>cats.includes(e[0])||e[1])}
@@ -255,7 +502,9 @@ function bars(el,entries,total,emptyTxt){
   const max=Math.max(...entries.map(e=>e[1]));
   el.innerHTML=entries.map(([c,v])=>`<div class="row"><span class="lab">${esc(c)}</span><span class="track"><i style="width:${(v/max*100).toFixed(1)}%"></i></span><span class="num">${rs(v)}<small>${total?Math.round(v/total*100):0}%</small></span></div>`).join('');
 }
+const mark=r=>splits.some(s=>s.tx===r.id)?'your share of a split':'';
 function render(){
+  renderSplits();
   $('mlabel').textContent=mlab(month);
   const rows=all.filter(r=>r.month===month);
   const tin=sum(rows,'in'),tout=sum(rows,'out'),left=tin-tout;
@@ -279,10 +528,10 @@ function render(){
   const ql=q.trim().toLowerCase();
   const shown=rows.filter(r=>!ql||(r.note||'').toLowerCase().includes(ql)||r.cat.toLowerCase().includes(ql)).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
   $('lt').textContent=`Entries · ${rows.length}`;
-  $('list').innerHTML=shown.length?shown.map(r=>`<div class="item"><span class="d">${esc(dlab(r.date))}</span><span><span class="c">${esc(r.cat)}</span>${r.note?`<br><span class="n">${esc(r.note)}</span>`:''}</span><span class="a num ${r.type==='out'?'o':''}">${r.type==='out'?'−':'+'}${rs(r.amount)}</span><span class="ops"><button type="button" data-e="${esc(r.id)}">Edit</button><button type="button" data-x="${esc(r.id)}">Delete</button></span></div>`).join(''):`<p class="empty">${ql?'Nothing matches that search.':(loaded?'No entries this month yet.':'Loading…')}</p>`;
+  $('list').innerHTML=shown.length?shown.map(r=>`<div class="item"><span class="d">${esc(dlab(r.date))}</span><span><span class="c">${esc(r.cat)}</span>${r.note||mark(r)?`<br><span class="n">${esc([r.note,mark(r)].filter(Boolean).join(' · '))}</span>`:''}</span><span class="a num ${r.type==='out'?'o':''}">${r.type==='out'?'−':'+'}${rs(r.amount)}</span><span class="ops">${r.type==='out'&&!mark(r)?`<button type="button" data-p="${esc(r.id)}">Split</button>`:''}<button type="button" data-e="${esc(r.id)}">Edit</button><button type="button" data-x="${esc(r.id)}">Delete</button></span></div>`).join(''):`<p class="empty">${ql?'Nothing matches that search.':(loaded?'No entries this month yet.':'Loading…')}</p>`;
 }
 function resetForm(keep){
-  editId=null;$('amt').value='';$('note').value='';$('cancel').hidden=true;
+  editId=null;sp=null;$('payer').value='';$('cnt').checked=true;if(type==='split')newSplit();$('amt').value='';$('note').value='';$('cancel').hidden=true;
   if(!keep)$('date').value=today();
   chips();
 }
@@ -294,6 +543,7 @@ $('q').addEventListener('input',e=>{q=e.target.value;render()});
 $('cancel').addEventListener('click',()=>{resetForm();$('msg').textContent=''});
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(type==='split')return saveSplit();
   const amount=parseFloat(String($('amt').value).replace(/[₹,\s]/g,''));
   const date=$('date').value||today();
   if(!(amount>0)){$('msg').textContent='Enter an amount above zero.';$('amt').focus();return}
@@ -309,19 +559,21 @@ $('list').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.e){
     const r=all.find(x=>x.id===b.dataset.e);if(!r)return;
+    const own=splits.find(s=>s.tx===r.id);if(own){editSplit(own);return}
+    resetForm();
     editId=r.id;editCreated=r.created||Date.now();type=r.type;cat=r.cat;
     $('amt').value=r.amount;$('note').value=r.note||'';$('date').value=r.date;$('cancel').hidden=false;
     chips();$('msg').textContent='Editing this entry.';$('f').scrollIntoView({behavior:'smooth',block:'start'});
   }
+  if(b.dataset.p){const r=all.find(x=>x.id===b.dataset.p);if(r)splitEntry(r)}
   if(b.dataset.x){
     const r=all.find(x=>x.id===b.dataset.x);if(!r)return;
-    all=all.filter(x=>x.id!==r.id);saveAll();queueDel(r.id);render();lastDel=r;
-    $('tmsg').textContent=`Deleted ${rs(r.amount)} · ${r.cat}`;$('toast').hidden=false;
-    clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;lastDel=null},7000);
+    if(commit(put(all,r.id,null),splits))toast(`Deleted ${rs(r.amount)} · ${r.cat}`,{t:[r.id,r]});else splitFail();
   }
 });
 $('undo').addEventListener('click',()=>{
-  if(!lastDel)return;const r=lastDel;all=all.concat(r);lastDel=null;$('toast').hidden=true;saveAll();queueUp(r);render();
+  if(!lastDel)return;const {t,s}=lastDel;lastDel=null;$('toast').hidden=true;
+  if(!commit(t?put(all,t[0],t[1]):all,s?put(splits,s[0],s[1]):splits))splitFail();
 });
 function download(name,text,mime){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;
@@ -330,14 +582,14 @@ function download(name,text,mime){
 const markBackup=()=>{try{localStorage.setItem(KEY+'-lastbackup',today())}catch(e){}safeUI()};
 $('exp').addEventListener('click',async()=>{
   const name=`ledger-backup-${today()}.txt`;
-  const text=JSON.stringify({app:'pocket-ledger',version:1,saved:new Date().toISOString(),entries:all},null,1);
+  const text=JSON.stringify({app:'pocket-ledger',version:1,saved:new Date().toISOString(),entries:all,splits},null,1);
   let file=null;try{file=new File([text],name,{type:'text/plain'})}catch(e){}
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title:'Ledger backup'});markBackup();$('bmsg').textContent=`Backup of ${all.length} entries shared.`;return}
+    try{await navigator.share({files:[file],title:'Ledger backup'});markBackup();$('bmsg').textContent=`Backup of ${all.length} entries${splits.length?` and ${splits.length} split${splits.length>1?'s':''}`:''} shared.`;return}
     catch(e){if(e&&e.name==='AbortError'){$('bmsg').textContent='Backup cancelled.';return}}
   }
   download(name,text,'text/plain');markBackup();
-  $('bmsg').textContent=`Backup of ${all.length} entries saved to your Downloads folder.`;
+  $('bmsg').textContent=`Backup of ${all.length} entries${splits.length?` and ${splits.length} split${splits.length>1?'s':''}`:''} saved to your Downloads folder.`;
 });
 $('csv').addEventListener('click',()=>{
   const q2=s=>`"${String(s).replace(/"/g,'""')}"`;
@@ -350,14 +602,20 @@ function mergeIn(list){
   list.map(clean).map(fix).filter(r=>r.amount>0).forEach(r=>{if(!have.has(r.id)){all.push(r);have.add(r.id);added.push(r)}});
   return added;
 }
+function mergeSplits(list){
+  const have=new Set(splits.map(x=>x.id));
+  const added=list.map(cleanSplit).filter(x=>x.people.length&&!have.has(x.id)&&have.add(x.id));
+  splits=splits.concat(added);return added;
+}
+const restored=(n,m)=>[n?`${n} entr${n>1?'ies':'y'}`:'',m?`${m} split${m>1?'s':''}`:''].filter(Boolean).join(' and ');
 $('impbtn').addEventListener('click',()=>$('imp').click());
 $('imp').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{
     const j=JSON.parse(await f.text());const list=Array.isArray(j)?j:j.entries;
     if(!Array.isArray(list))throw 0;
-    const added=mergeIn(list);if(!saveAll())throw 0;added.forEach(queueUp);render();
-    $('bmsg').textContent=added.length?`Restored ${added.length} entr${added.length>1?'ies':'y'}. Entries already on this phone were kept.`:'Nothing new in that backup — everything was already here.';
+    const added=mergeIn(list),addS=mergeSplits(!Array.isArray(j)&&Array.isArray(j.splits)?j.splits:[]);if(!saveAll()||!saveSplits())throw 0;added.forEach(queueUp);addS.forEach(x=>sheetRows(x).forEach(queueUp));render();
+    $('bmsg').textContent=added.length||addS.length?`Restored ${restored(added.length,addS.length)}. Entries already on this phone were kept.`:'Nothing new in that backup — everything was already here.';
   }catch(err){$('bmsg').textContent='That file isn\'t a backup from this app.'}
 });
 
@@ -427,7 +685,7 @@ $('ssave').addEventListener('click',async()=>{
   try{
     await call({url,key},{op:'ping'});
     sync={url,key,last:0};storeSync();
-    all.forEach(r=>{outbox.up[r.id]=r});saveOut();
+    all.concat(splits.flatMap(sheetRows)).forEach(r=>{outbox.up[r.id]=r});saveOut();
     $('smsg').textContent=all.length?`Connected. Copying your ${all.length} entries to the Sheet…`:'Connected. New entries will be copied to your Sheet automatically.';
     await flush();if(!lastErr&&all.length)$('smsg').textContent=`Connected. All ${all.length} entries are in your Sheet.`;
   }catch(e){
@@ -435,16 +693,16 @@ $('ssave').addEventListener('click',async()=>{
   }finally{$('ssave').disabled=false;safeUI()}
 });
 $('snow').addEventListener('click',async()=>{
-  all.forEach(r=>{if(!outbox.up[r.id])outbox.up[r.id]=r});saveOut();
+  all.concat(splits.flatMap(sheetRows)).forEach(r=>{if(!outbox.up[r.id])outbox.up[r.id]=r});saveOut();
   $('smsg').textContent='Syncing…';lastErr='';await flush();
   if(!lastErr)$('smsg').textContent=`Synced ${ago(sync&&sync.last)}.`;
 });
 $('srest').addEventListener('click',async()=>{
   if(!sync)return;$('smsg').textContent='Fetching from your Sheet…';
   try{
-    const j=await call(sync,{op:'list'});const added=mergeIn(Array.isArray(j.entries)?j.entries:[]);
-    saveAll();render();safeUI();
-    $('smsg').textContent=added.length?`Restored ${added.length} entr${added.length>1?'ies':'y'} from your Sheet.`:'Nothing missing — this phone already has everything in the Sheet.';
+    const j=await call(sync,{op:'list'}),got=Array.isArray(j.entries)?j.entries:[];const added=mergeIn(got.filter(x=>!String(x.id).startsWith('split:'))),addS=mergeSplits(fromSheet(got));
+    saveAll();saveSplits();render();safeUI();
+    $('smsg').textContent=added.length||addS.length?`Restored ${restored(added.length,addS.length)} from your Sheet.`:'Nothing missing — this phone already has everything in the Sheet.';
   }catch(e){$('smsg').textContent='Couldn\'t reach your Sheet. Check your internet and try again.'}
 });
 let discArm=0;
@@ -453,6 +711,31 @@ $('sdisc').addEventListener('click',()=>{
   clearTimeout(discArm);discArm=0;$('sdisc').textContent='Disconnect';
   sync=null;storeSync();outbox={up:{},del:{}};saveOut();
   $('smsg').textContent='Disconnected. Your Sheet keeps everything already copied.';safeUI();
+});
+$('who').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sp.dir=b.dataset.w;splitForm()});
+$('amt').addEventListener('input',()=>{if(type==='split')calc()});
+$('cnt').addEventListener('change',()=>{if(type==='split')splitForm()});
+$('addp').addEventListener('click',()=>{sp.rows.push({n:'',amt:'',m:false,paid:0});drawRows();$('ppl').querySelector('.prow:last-child input').focus()});
+$('ppl').addEventListener('input',e=>{const x=sp.rows[e.target.dataset.i];if(!x)return;x[e.target.dataset.k]=e.target.value;if(e.target.dataset.k==='amt'){x.m=e.target.value.trim()!=='';if(x.m)calc();else{const c=e.target;calc();c.value=''}}});
+$('ppl').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;sp.rows.splice(+b.dataset.r,1);drawRows()});
+$('ppl').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();$('addp').click()}});
+$('ppl').addEventListener('focusout',()=>{if(type==='split')calc()});
+$('sview').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;part=null;renderSplits()});
+$('splits').addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const s=splits.find(x=>x.id===b.dataset.s);if(!s)return;
+  const i=+b.dataset.i,p=s.people[i],a=b.dataset.a;
+  if(a==='edit')editSplit(s);
+  else if(a==='del')delSplit(s);
+  else if(a==='paid')setPaid(s,i,p.amt,`${p.n} · ${s.occ} settled`);
+  else if(a==='unpay')setPaid(s,i,0,`${p.n} · ${s.occ} is pending again`);
+  else if(a==='part'){part=part&&part.id===s.id&&part.i===i?null:{id:s.id,i,v:''};renderSplits();if(part)$('partamt').focus()}
+});
+$('splits').addEventListener('input',e=>{if(e.target.id==='partamt'&&part)part.v=e.target.value});
+$('splits').addEventListener('submit',e=>{
+  e.preventDefault();const s=part&&splits.find(x=>x.id===part.id);if(!s)return;
+  const p=s.people[part.i],v=toNum(part.v);if(!v){$('partamt').focus();return}
+  setPaid(s,part.i,Math.min(p.amt,p.paid+v),`Recorded ${rs(Math.min(v,due(p)))} · ${p.n}`);
 });
 $('copy').addEventListener('click',async()=>{
   const rows=all.filter(r=>r.month===month),tin=sum(rows,'in'),tout=sum(rows,'out');
@@ -465,8 +748,10 @@ $('copy').addEventListener('click',async()=>{
 const got=loadAll();
 if(got===null){$('status').textContent='Saved entries couldn\'t be read on this browser. Restore from a backup below.';$('status').dataset.fixed='1'}
 else all=got;
+const gotS=loadSplits();
+if(gotS)splits=gotS;else{$('status').textContent='Saved splits couldn\'t be read. Your entries are fine. Restore the splits from a backup below.';$('status').dataset.fixed='1'}
 $('date').value=today();chips();render();
-window.addEventListener('storage',e=>{if(e.key===KEY){const g=loadAll();if(g){all=g;render()}}});
+window.addEventListener('storage',e=>{if(e.key===PKEY){const g=loadSplits();if(g){splits=g;render()}}if(e.key===KEY){const g=loadAll();if(g){all=g;render()}}});
 window.addEventListener('online',flush);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')flush()});
 (async()=>{try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}safeUI();flush()})();
