@@ -244,7 +244,8 @@ input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--rule);bor
 .item .ops button{min-height:36px;font-size:14px;border-color:var(--rule);background:var(--soft);padding:0 12px}
 @media(min-width:700px){.item{grid-template-columns:4em minmax(0,1fr) auto auto}.item .ops{grid-column:auto}}
 .foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--hero);color:#eef2f7;border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:calc(100vw - 24px)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--hero);color:#eef2f7;border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);width:max-content;max-width:calc(100vw - 24px)}
+#toast button{flex:none}
 #toast button{border-color:rgba(255,255,255,.3);background:transparent;color:#eef2f7;min-height:38px}
 #toast[hidden]{display:none}
 </style>
@@ -316,6 +317,10 @@ input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--rule);bor
 .kform .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;align-items:end}
 .kform summary{cursor:pointer;min-height:44px;padding:10px 0;font-size:14px;color:var(--inc);font-weight:500}
 .kform .hint{font-size:14px;color:var(--mute);margin:-4px 0 12px}
+.kform select{width:100%;min-height:44px;font-size:16px;border:1px solid var(--rule);border-radius:12px;background:var(--soft);padding:8px 12px;margin-top:4px}
+.kform select:focus-visible{outline:2px solid var(--inc);outline-offset:2px}
+.item .kform{grid-column:1/-1;border-top:0;padding:8px 0 6px}
+.item .ops{flex-wrap:wrap}
 .kform .err{color:var(--brick);font-size:14px;margin:10px 0 0;min-height:1.2em}
 </style>
 <main id="vk" hidden>
@@ -406,29 +411,31 @@ function fromSheet(rows){
    lasts = days one pack lasts; size and daily are only kept if they were used to work that out.
    last = date last bought, '' if never. base = {date, days}: days of supply at the start of that date,
    so the countdown needs no daily ticking. Stored under its own key, like splits.
-   A purchase is a normal expense whose id starts stk:{item id}:, which survives backups and the Sheet. */
+   A purchase is a normal expense whose id starts stk:{item id}:, which survives backups and the Sheet.
+   txs = ids of expenses first logged in Money and moved here. They keep their own id, so restoring an older backup can't add them twice. */
 const UKEY=KEY+'-stacks',KINDS=['Supplements','Grooming','Health','Other'],SCAT='Stacks',SOON=7;
 const isDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d);
 const plain=(v,n)=>String(v??'').replace(/["\\\u0000-\u001f]/g,'').trim().slice(0,n);
 const whole=v=>{const n=Math.floor(Number(v));return n>0?Math.min(n,3650):0};
 const cleanStk=x=>{x=x||{};const lasts=whole(x.lasts),last=isDate(x.last)?x.last:'',b=x.base||{};
   return{id:String(x.id||newId()),name:plain(x.name,80)||'Item',kind:KINDS.includes(x.kind)?x.kind:'Other',store:plain(x.store,40),price:toNum(x.price),lasts,size:toNum(x.size),daily:toNum(x.daily),last,
-    base:!last?null:isDate(b.date)&&Number(b.days)>=0?{date:b.date,days:Math.floor(Number(b.days))}:{date:last,days:lasts},created:Number(x.created)||Date.now()}};
+    base:!last?null:isDate(b.date)&&Number(b.days)>=0?{date:b.date,days:Math.floor(Number(b.days))}:{date:last,days:lasts},txs:[...new Set((Array.isArray(x.txs)?x.txs:[]).map(String))],created:Number(x.created)||Date.now()}};
 function loadStacks(){
   let raw=null;try{raw=localStorage.getItem(UKEY);const l=JSON.parse(raw||'[]');if(!Array.isArray(l))throw 0;return l.map(cleanStk)}
   catch(e){try{if(raw)localStorage.setItem(UKEY+'-unreadable',raw)}catch(e2){}return null}
 }
 const saveStacks=()=>{try{localStorage.setItem(UKEY,JSON.stringify(stacks));return true}catch(e){return false}};
-/* In the Sheet an item is one amount-0 row, so the deployed script works unchanged. */
+/* In the Sheet an item is one amount-0 row, plus one per moved expense, so the deployed script works unchanged. */
 const stkRow=s=>({id:'stack:'+s.id,type:'out',amount:0,cat:'Stack: '+s.name,note:JSON.stringify({k:s.kind,p:s.price,l:s.lasts,z:s.size,y:s.daily,s:s.store,t:s.last,b:s.base?s.base.date:'',a:s.base?s.base.days:0}),date:s.last||today(),created:s.created});
-const stksFromSheet=rows=>rows.filter(e=>String(e.id).startsWith('stack:')).flatMap(e=>{
-  try{const h=JSON.parse(e.note);return[{id:String(e.id).slice(6),name:String(e.cat).replace(/^Stack: /,''),kind:h.k,price:h.p,lasts:h.l,size:h.z,daily:h.y,store:h.s,last:h.t,base:{date:h.b,days:h.a},created:e.created}]}catch(err){return[]}});
+const stkRows=s=>[stkRow(s)].concat(s.txs.map((t,i)=>({...stkRow(s),id:'stack:'+s.id+':'+i,note:t})));
+const stksFromSheet=rows=>rows.filter(e=>/^stack:[^:]+$/.test(String(e.id))).flatMap(e=>{
+  try{const h=JSON.parse(e.note);return[{id:String(e.id).slice(6),name:String(e.cat).replace(/^Stack: /,''),kind:h.k,price:h.p,lasts:h.l,size:h.z,daily:h.y,store:h.s,last:h.t,base:{date:h.b,days:h.a},txs:rows.filter(x=>String(x.id).startsWith(e.id+':')).map(x=>x.note),created:e.created}]}catch(err){return[]}});
 /* save entries, splits and stacks together: all are stored, or none is */
 function commit(nAll,nSplits,nStacks=stacks){
   const a=all,b=splits,u=stacks;all=nAll;splits=nSplits;stacks=nStacks;
   if(!(saveSplits()&&saveStacks()&&saveAll())){all=a;splits=b;stacks=u;saveAll();saveSplits();saveStacks();return false}
-  const hadU=new Set(u),nowU=new Set(stacks.map(x=>x.id));
-  stacks.forEach(x=>{if(!hadU.has(x))queueUp(stkRow(x))});u.forEach(x=>{if(!nowU.has(x.id))queueDel('stack:'+x.id)});
+  const uid=l=>l.flatMap(x=>stkRows(x).map(y=>y.id)),hadU=new Set(u),nowU=new Set(uid(stacks));
+  stacks.forEach(x=>{if(!hadU.has(x))stkRows(x).forEach(queueUp)});uid(u).forEach(id=>{if(!nowU.has(id))queueDel(id)});
   const keep=new Set(all.map(x=>x.id)),had=new Set(a);
   all.forEach(x=>{if(!had.has(x))queueUp(x)});a.forEach(x=>{if(!keep.has(x.id))queueDel(x.id)});
   const ids=l=>l.flatMap(s=>sheetRows(s).map(x=>x.id)),hadS=new Set(b),now=new Set(ids(splits));
@@ -585,7 +592,9 @@ function stkState(s){
   const left=leftOn(s,today());
   return{k:left<=0?'now':left<=SOON?'soon':'ok',txt:left<0?`Ran out ${nd(-left)} ago`:!left?'Runs out today':nd(left)+' left',left,by:addDays(today(),left)};
 }
-const stkPaid=s=>all.filter(r=>r.id.startsWith('stk:'+s.id+':'));
+const stkOf=r=>stacks.find(s=>s.txs.includes(r.id))||stacks.find(s=>r.id.startsWith('stk:'+s.id+':'));
+const stkPaid=s=>all.filter(r=>stkOf(r)===s);
+const canMove=r=>r.type==='out'&&!mark(r)&&!stkOf(r);
 const stkList=()=>stacks.map(s=>[s,stkState(s)]).sort((a,b)=>(a[1].left??(a[1].k==='ok'?1e5:1e6))-(b[1].left??(b[1].k==='ok'?1e5:1e6))||a[0].name.localeCompare(b[0].name));
 const blankItem=(o={})=>({mode:'add',id:'',name:'',kind:KINDS[0],store:'',price:'',lasts:'',size:'',daily:'',log:true,date:today(),calc:false,...o});
 function openStk(mode,s){
@@ -594,24 +603,67 @@ function openStk(mode,s){
     :mode==='left'?{mode,id:s.id,left:String(exact?r2(Math.max(0,leftOn(s,today()))*s.daily):Math.max(0,leftOn(s,today())))}
     :mode==='edit'?{mode,id:s.id,name:s.name,kind:s.kind,store:s.store,price:n(s.price),lasts:n(s.lasts),size:n(s.size),daily:n(s.daily),calc:!!exact}
     :blankItem();
-  $('kmsg').textContent='';renderStacks();focusStk();
+  $('kmsg').textContent='';render();focusStk();
 }
-function focusStk(){const el=document.querySelector('#vk .kform input');if(el){el.focus({preventScroll:true});el.closest('.kform').scrollIntoView({behavior:'smooth',block:'nearest'})}}
+function openMove(r){
+  if(editId===r.id){resetForm();$('msg').textContent=''}
+  const note=r.note.toLowerCase(),hit=stacks.find(s=>note.includes(s.name.toLowerCase()));
+  kf=blankItem({mode:'move',tx:r.id,id:hit?hit.id:'',name:plain(r.note,80),price:String(r.amount),kind:r.cat==='Gym & supplements'?'Supplements':r.cat==='Health'?'Health':'Other'});
+  render();focusStk();
+}
+/* The expense is moved, never logged again. If the item cost less than the expense, only that part
+   moves and the rest stays where it was, so the total is always unchanged. */
+function saveMove(bad,typed,price){
+  const f=kf,r=all.find(x=>x.id===f.tx);if(!r){kf=null;return render()}
+  const old=stacks.find(x=>x.id===f.id),lasts=whole(f.lasts);
+  if(!price)return bad('price','Enter what this item cost.');
+  if(price>r.amount)return bad('price',`This expense is only ${rs(r.amount)}.`);
+  if(typed('lasts')&&!lasts)return bad('lasts','Enter the days as a whole number, or leave it empty.');
+  let next;
+  if(old){
+    const L=old.lasts||lasts,o={...old,lasts:L};
+    /* a purchase from before the current countdown is history only */
+    next=old.base&&r.date<old.base.date?o:{...o,price,last:r.date,base:{date:r.date,days:(old.base?Math.max(0,leftOn(old,r.date)):0)+L}};
+  }else{
+    const name=plain(f.name,80),size=toNum(f.size),daily=toNum(f.daily),both=size&&daily;
+    if(!name)return bad('name','Give it a name.');
+    next={id:newId(),name,kind:f.kind,store:plain(f.store,40),price,lasts,size:both?size:0,daily:both?daily:0,last:r.date,base:{date:r.date,days:lasts},txs:[],created:Date.now()};
+  }
+  const rest=r2(r.amount-price),extra=r.note&&!rest&&!r.note.toLowerCase().includes(next.name.toLowerCase())&&!next.name.toLowerCase().includes(r.note.toLowerCase())?r.note:'';
+  const label=!rest&&r.note.toLowerCase().includes(next.name.toLowerCase())?r.note:[next.name,next.store,extra].filter(Boolean).join(' · ').slice(0,200);
+  let nAll,ts;
+  if(rest){
+    const part=fix({id:'stk:'+next.id+':'+newId(),type:'out',amount:price,cat:SCAT,note:label,date:r.date,month:'',created:r.created});
+    nAll=put(all,r.id,{...r,amount:rest}).concat(part);ts=[[r.id,r],[part.id,null]];
+  }else{
+    next={...next,txs:next.txs.concat(r.id)};
+    nAll=put(all,r.id,{...r,cat:SCAT,note:label});ts=[[r.id,r]];
+  }
+  kf=rest?blankItem({mode:'move',tx:r.id,price:String(rest),kind:f.kind,store:f.store,more:true}):null;
+  if(!commit(nAll,splits,put(stacks,next.id,next))){kf=f;render();return bad('','Couldn\'t save. Phone storage may be full or blocked.')}
+  if(kf)focusStk();
+  toast(`Moved ${next.name} to Stacks`+(rest?`. ${rs(rest)} stays in ${r.cat}`:''),{u:[next.id,old||null],ts});
+}
+function focusStk(){const el=document.querySelector('.kform input');if(el){el.focus({preventScroll:true});el.closest('.kform').scrollIntoView({behavior:'smooth',block:'nearest'})}}
 function stkForm(){
   const f=kf,s=stacks.find(y=>y.id===f.id),x=(k,l,a='')=>`<label>${l}<input data-f="${k}" value="${esc(f[k])}" ${a}></label>`;
   const dec='inputmode="decimal" placeholder="0"',dt=`type="date" max="${today()}"`;let h,go;
   if(f.mode==='buy'){go='Log expense';h=`<h3>Bought ${esc(s.name)} again</h3><div class="g2">${x('price','Paid, ₹',dec)}${x('date','On',dt)}</div>${s.lasts?`<p class="hint">Adds ${nd(s.lasts)} to what you have left.</p>`:''}`}
   else if(f.mode==='left'){go='Save';h=`<h3>How much ${esc(s.name)} is left?</h3>${x('left',s.size&&s.daily?`Amount left (a full pack is ${s.size})`:'Days left',dec)}`}
   else{
-    go=f.mode==='add'?'Add to stack':'Save changes';
-    h=`<h3>${f.mode==='add'?'Add to your stack':'Edit '+esc(s.name)}</h3>${x('name','What is it','placeholder="e.g. creatine 250g, leave-in" maxlength="80"')}
+    const mv=f.mode==='move',r=mv&&all.find(y=>y.id===f.tx);
+    go=mv?'Move to Stacks':f.mode==='add'?'Add to stack':'Save changes';
+    const top=mv?`<h3>${f.more?`Move another item from the ${rs(r.amount)} left?`:'Move to Stacks'}</h3><p class="hint">Nothing is logged twice. If this covers several items, enter one item and its price. The rest stays here for the next one.</p>
+      ${stacks.length?`<label>Which item<select data-f="id"><option value="">A new item</option>${[...stacks].sort((a,b)=>a.name.localeCompare(b.name)).map(y=>`<option value="${esc(y.id)}" ${y.id===f.id?'selected':''}>${esc(y.name)}</option>`).join('')}</select></label>`:''}`:'';
+    if(mv&&s)h=top+`<div class="g2">${x('price','Price, ₹',dec)}${s.lasts?'':x('lasts','Lasts, in days','inputmode="numeric" placeholder="e.g. 30"')}</div>`;
+    else h=`${mv?top:`<h3>${f.mode==='add'?'Add to your stack':'Edit '+esc(s.name)}</h3>`}${x('name','What is it','placeholder="e.g. creatine 250g, leave-in" maxlength="80"')}
     <div class="chips" role="group" aria-label="Type">${KINDS.map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===f.kind}">${k}</button>`).join('')}</div>
     <div class="g2">${x('price','Price, ₹',dec)}${x('lasts','Lasts, in days','inputmode="numeric" placeholder="e.g. 30"')}</div>
     <details ${f.calc?'open':''}><summary>Not sure how long? Work it out</summary><div class="g2">${x('size','Pack size','inputmode="decimal" placeholder="e.g. 250"')}${x('daily','Use per day','inputmode="decimal" placeholder="e.g. 5"')}</div></details>
     ${x('store','Where you buy it','placeholder="e.g. Nykaa, chemist" maxlength="40"')}
     ${f.mode==='add'?`<label class="check"><input type="checkbox" data-f="log" ${f.log?'checked':''}><span>I've bought it. Log it as an expense</span></label><div data-box="date" ${f.log?'':'hidden'}>${x('date','Bought on',dt)}</div>`:''}`;
   }
-  return `<form class="kform" autocomplete="off">${h}<div class="actions"><button class="save">${go}</button><button type="button" data-z="cancel">${f.mode==='add'&&stacks.length?'Done':'Cancel'}</button></div><p class="err" role="alert"></p></form>`;
+  return `<form class="kform" autocomplete="off">${h}<div class="actions"><button class="save">${go}</button><button type="button" data-z="cancel">${f.more||(f.mode==='add'&&stacks.length)?'Done':'Cancel'}</button></div><p class="err" role="alert"></p></form>`;
 }
 function stkCard(s,st){
   const paid=stkPaid(s),k=`data-id="${esc(s.id)}"`,pct=st.left==null?0:Math.max(0,Math.min(100,st.left/Math.max(1,s.lasts,s.base.days)*100));
@@ -619,10 +671,10 @@ function stkCard(s,st){
   return `<div class="stk ${st.k}"><div class="gh"><b>${esc(s.name)}<small>${esc([s.kind,s.store].filter(Boolean).join(' · '))}</small></b><span class="tag">${st.txt}</span></div>
     ${st.left==null?'<div style="height:8px"></div>':`<span class="track" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span>`}
     <p>${info.map(l=>l.filter(Boolean).join(' · ')).filter(Boolean).join('<br>')}</p>
-    ${kf&&kf.id===s.id?stkForm():`<div class="gops"><button type="button" class="buy" data-z="buy" ${k}>Bought</button>${st.left==null?'':`<button type="button" data-z="left" ${k}>Fix days left</button>`}<button type="button" data-z="edit" ${k}>Edit</button><button type="button" data-z="del" ${k}>Remove</button></div>`}</div>`;
+    ${kf&&kf.mode!=='move'&&kf.id===s.id?stkForm():`<div class="gops"><button type="button" class="buy" data-z="buy" ${k}>Bought</button>${st.left==null?'':`<button type="button" data-z="left" ${k}>Fix days left</button>`}<button type="button" data-z="edit" ${k}>Edit</button><button type="button" data-z="del" ${k}>Remove</button></div>`}</div>`;
 }
 function renderStacks(){
-  if(kf&&kf.id&&!stacks.some(s=>s.id===kf.id))kf=null;
+  if(kf&&(kf.id&&!stacks.some(s=>s.id===kf.id)||kf.mode==='move'&&!all.some(r=>r.id===kf.tx&&canMove(r))))kf=null;
   if(!stacks.length&&!kf)kf=blankItem();
   const l=stkList(),now=l.filter(x=>x[1].k==='now'),soon=l.filter(x=>x[1].k==='soon'),due=now.concat(soon),next=l.find(x=>x[1].left>SOON),cur=today().slice(0,7);
   const cost=due.reduce((a,[s])=>a+s.price,0),part=stacks.filter(s=>!(s.price&&s.lasts)).length;
@@ -643,10 +695,11 @@ function renderStacks(){
 const stkTx=(s,amount,date)=>fix({id:'stk:'+s.id+':'+newId(),type:'out',amount,cat:SCAT,note:s.name+(s.store?' · '+s.store:''),date,month:'',created:Date.now()});
 function saveStk(){
   const f=kf,old=stacks.find(x=>x.id===f.id),t=today();
-  const bad=(k,m)=>{document.querySelector('#vk .err').textContent=m;const el=k&&document.querySelector(`#vk [data-f=${k}]`);if(el)el.focus()};
+  const bad=(k,m)=>{document.querySelector('.kform .err').textContent=m;const el=k&&document.querySelector(`.kform [data-f=${k}]`);if(el)el.focus()};
   const typed=k=>String(f[k]??'').trim()!=='',price=toNum(f.price),date=f.date||t;
   if(typed('price')&&!price)return bad('price','Enter the price as a number.');
   if(f.date&&date>t)return bad('date','That date is in the future.');
+  if(f.mode==='move')return saveMove(bad,typed,price);
   let next,tx=null,txt;
   if(f.mode==='left'){
     const v=Number(String(f.left).replace(/[,\s]/g,''));
@@ -668,7 +721,7 @@ function saveStk(){
       txt=`${v.name} updated`;
     }else{
       if(f.log&&!price)return bad('price','Add the price so it can be logged as an expense.');
-      next={id:newId(),...v,last:f.log?date:'',base:f.log?{date,days:v.lasts}:null,created:Date.now()};
+      next={id:newId(),...v,txs:[],last:f.log?date:'',base:f.log?{date,days:v.lasts}:null,created:Date.now()};
       if(f.log)tx=stkTx(next,price,date);
       txt=`Added ${v.name}`+(tx?` · ${rs(price)} logged`:'');
     }
@@ -715,7 +768,7 @@ function render(){
   const ql=q.trim().toLowerCase();
   const shown=rows.filter(r=>!ql||(r.note||'').toLowerCase().includes(ql)||r.cat.toLowerCase().includes(ql)).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
   $('lt').textContent=`Entries · ${rows.length}`;
-  $('list').innerHTML=shown.length?shown.map(r=>`<div class="item"><span class="d">${esc(dlab(r.date))}</span><span><span class="c">${esc(r.cat)}</span>${r.note||mark(r)?`<br><span class="n">${esc([r.note,mark(r)].filter(Boolean).join(' · '))}</span>`:''}</span><span class="a num ${r.type==='out'?'o':''}">${r.type==='out'?'−':'+'}${rs(r.amount)}</span><span class="ops">${r.type==='out'&&!mark(r)?`<button type="button" data-p="${esc(r.id)}">Split</button>`:''}<button type="button" data-e="${esc(r.id)}">Edit</button><button type="button" data-x="${esc(r.id)}">Delete</button></span></div>`).join(''):`<p class="empty">${ql?'Nothing matches that search.':(loaded?'No entries this month yet.':'Loading…')}</p>`;
+  $('list').innerHTML=shown.length?shown.map(r=>`<div class="item"><span class="d">${esc(dlab(r.date))}</span><span><span class="c">${esc(r.cat)}</span>${r.note||mark(r)?`<br><span class="n">${esc([r.note,mark(r)].filter(Boolean).join(' · '))}</span>`:''}</span><span class="a num ${r.type==='out'?'o':''}">${r.type==='out'?'−':'+'}${rs(r.amount)}</span><span class="ops">${r.type==='out'&&!mark(r)?`<button type="button" data-p="${esc(r.id)}">Split</button>`:''}${canMove(r)?`<button type="button" data-m="${esc(r.id)}">Move to Stacks</button>`:''}<button type="button" data-e="${esc(r.id)}">Edit</button><button type="button" data-x="${esc(r.id)}">Delete</button></span>${kf&&kf.mode==='move'&&kf.tx===r.id?stkForm():''}</div>`).join(''):`<p class="empty">${ql?'Nothing matches that search.':(loaded?'No entries this month yet.':'Loading…')}</p>`;
 }
 function resetForm(keep){
   editId=null;sp=null;$('payer').value='';$('cnt').checked=true;if(type==='split')newSplit();$('amt').value='';$('note').value='';$('cancel').hidden=true;
@@ -752,6 +805,7 @@ $('list').addEventListener('click',async e=>{
     $('amt').value=r.amount;$('note').value=r.note||'';$('date').value=r.date;$('cancel').hidden=false;
     chips();$('msg').textContent='Editing this entry.';$('f').scrollIntoView({behavior:'smooth',block:'start'});
   }
+  if(b.dataset.m){const r=all.find(x=>x.id===b.dataset.m);if(r)openMove(r)}
   if(b.dataset.p){const r=all.find(x=>x.id===b.dataset.p);if(r)splitEntry(r)}
   if(b.dataset.x){
     const r=all.find(x=>x.id===b.dataset.x);if(!r)return;
@@ -759,8 +813,8 @@ $('list').addEventListener('click',async e=>{
   }
 });
 $('undo').addEventListener('click',()=>{
-  if(!lastDel)return;const {t,s,u}=lastDel;lastDel=null;$('toast').hidden=true;
-  if(!commit(t?put(all,t[0],t[1]):all,s?put(splits,s[0],s[1]):splits,u?put(stacks,u[0],u[1]):stacks))splitFail();
+  if(!lastDel)return;const {t,s,u,ts}=lastDel;lastDel=null;$('toast').hidden=true;
+  if(!commit((ts||(t?[t]:[])).reduce((l,[id,v])=>put(l,id,v),all),s?put(splits,s[0],s[1]):splits,u?put(stacks,u[0],u[1]):stacks))splitFail();
 });
 function download(name,text,mime){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;
@@ -808,7 +862,7 @@ $('imp').addEventListener('change',async e=>{
   try{
     const j=JSON.parse(await f.text());const list=Array.isArray(j)?j:j.entries;
     if(!Array.isArray(list))throw 0;
-    const added=mergeIn(list),addS=mergeSplits(!Array.isArray(j)&&Array.isArray(j.splits)?j.splits:[]),addU=mergeStacks(!Array.isArray(j)&&Array.isArray(j.stacks)?j.stacks:[]);if(!saveAll()||!saveSplits()||!saveStacks())throw 0;addU.forEach(x=>queueUp(stkRow(x)));added.forEach(queueUp);addS.forEach(x=>sheetRows(x).forEach(queueUp));render();
+    const added=mergeIn(list),addS=mergeSplits(!Array.isArray(j)&&Array.isArray(j.splits)?j.splits:[]),addU=mergeStacks(!Array.isArray(j)&&Array.isArray(j.stacks)?j.stacks:[]);if(!saveAll()||!saveSplits()||!saveStacks())throw 0;addU.forEach(x=>stkRows(x).forEach(queueUp));added.forEach(queueUp);addS.forEach(x=>sheetRows(x).forEach(queueUp));render();
     $('bmsg').textContent=added.length||addS.length||addU.length?`Restored ${restored(added.length,addS.length,addU.length)}. Entries already on this phone were kept.`:'Nothing new in that backup — everything was already here.';
   }catch(err){$('bmsg').textContent='That file isn\'t a backup from this app.'}
 });
@@ -879,7 +933,7 @@ $('ssave').addEventListener('click',async()=>{
   try{
     await call({url,key},{op:'ping'});
     sync={url,key,last:0};storeSync();
-    all.concat(splits.flatMap(sheetRows),stacks.map(stkRow)).forEach(r=>{outbox.up[r.id]=r});saveOut();
+    all.concat(splits.flatMap(sheetRows),stacks.flatMap(stkRows)).forEach(r=>{outbox.up[r.id]=r});saveOut();
     $('smsg').textContent=all.length?`Connected. Copying your ${all.length} entries to the Sheet…`:'Connected. New entries will be copied to your Sheet automatically.';
     await flush();if(!lastErr&&all.length)$('smsg').textContent=`Connected. All ${all.length} entries are in your Sheet.`;
   }catch(e){
@@ -887,7 +941,7 @@ $('ssave').addEventListener('click',async()=>{
   }finally{$('ssave').disabled=false;safeUI()}
 });
 $('snow').addEventListener('click',async()=>{
-  all.concat(splits.flatMap(sheetRows),stacks.map(stkRow)).forEach(r=>{if(!outbox.up[r.id])outbox.up[r.id]=r});saveOut();
+  all.concat(splits.flatMap(sheetRows),stacks.flatMap(stkRows)).forEach(r=>{if(!outbox.up[r.id])outbox.up[r.id]=r});saveOut();
   $('smsg').textContent='Syncing…';lastErr='';await flush();
   if(!lastErr)$('smsg').textContent=`Synced ${ago(sync&&sync.last)}.`;
 });
@@ -935,24 +989,26 @@ $('tabm').addEventListener('click',()=>{location.hash='money'});
 $('tabk').addEventListener('click',()=>{location.hash='stacks'});
 window.addEventListener('hashchange',()=>{showView();if(location.hash==='#backup')$('backup').scrollIntoView();else window.scrollTo(0,0)});
 $('kadd').addEventListener('click',()=>openStk('add'));
-$('vk').addEventListener('click',e=>{
+const kBox=[$('vk'),$('list')],onK=(ev,fn)=>kBox.forEach(b=>b.addEventListener(ev,fn));
+onK('click',e=>{
   const c=e.target.closest('[data-k]');
-  if(c){kf.kind=c.dataset.k;document.querySelectorAll('#vk [data-k]').forEach(b=>b.setAttribute('aria-pressed',b===c));return}
+  if(c){kf.kind=c.dataset.k;document.querySelectorAll('.kform [data-k]').forEach(b=>b.setAttribute('aria-pressed',b===c));return}
   const b=e.target.closest('[data-z]');if(!b)return;
-  if(b.dataset.z==='cancel'){kf=null;return renderStacks()}
+  if(b.dataset.z==='cancel'){kf=null;return render()}
   const s=stacks.find(x=>x.id===b.dataset.id);if(!s)return;
   if(b.dataset.z==='del'){if(commit(all,splits,put(stacks,s.id,null)))toast(`Removed ${s.name}. Its expenses stay`,{u:[s.id,s]});else splitFail()}
   else openStk(b.dataset.z,s);
 });
-$('vk').addEventListener('input',e=>{
+onK('input',e=>{
   const k=e.target.dataset.f;if(!k||!kf)return;
-  const at=n=>document.querySelector(`#vk [data-f=${n}]`);
+  const at=n=>document.querySelector(`.kform [data-f=${n}]`);
   kf[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;
-  if(k==='log')document.querySelector('#vk [data-box=date]').hidden=!kf.log;
+  if(k==='id'){render();const el=at('id');if(el)el.focus();return}
+  if(k==='log')document.querySelector('.kform [data-box=date]').hidden=!kf.log;
   if(k==='size'||k==='daily'){kf.calc=true;const z=toNum(kf.size),y=toNum(kf.daily);if(z&&y)at('lasts').value=kf.lasts=String(whole(z/y+1e-6)||'')}
   if(k==='lasts'&&(kf.size||kf.daily))at('size').value=at('daily').value=kf.size=kf.daily='';
 });
-$('vk').addEventListener('submit',e=>{e.preventDefault();if(kf)saveStk()});
+onK('submit',e=>{e.preventDefault();if(kf)saveStk()});
 $('kcopy').addEventListener('click',async()=>{
   const due=stkList().filter(x=>x[1].k==='now'||x[1].k==='soon');
   if(!due.length){$('kmsg').textContent='Nothing to restock this week.';return}

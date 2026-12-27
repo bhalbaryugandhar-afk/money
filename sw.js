@@ -1,5 +1,5 @@
 // Offline support: keeps the app shell on the phone so it opens without internet.
-const CACHE = 'ledger-v6';
+const CACHE = 'ledger-v7';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
   './fonts/geist-sans-latin-400-normal.woff2', './fonts/geist-sans-latin-500-normal.woff2', './fonts/geist-sans-latin-600-normal.woff2', './fonts/geist-sans-latin-700-normal.woff2'];
 
