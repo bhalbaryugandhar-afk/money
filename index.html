@@ -22,7 +22,7 @@
 @font-face{font-family:Geist;src:url(fonts/geist-sans-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
 @font-face{font-family:Geist;src:url(fonts/geist-sans-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:Geist;src:url(fonts/geist-sans-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
-:root{color-scheme:dark;--bg:#07090c;--panel:#0f1217;--ink:#e9edf2;--mute:#8590a0;--rule:#1c212a;--line:#2a313c;--brick:#ff6b70;--inc:#6f98ff;--soft:#161a21;--hero:#12161e}
+:root{color-scheme:dark;--bg:#07090c;--panel:#0f1217;--ink:#e9edf2;--mute:#8590a0;--rule:#1c212a;--line:#2a313c;--brick:#ff6b70;--inc:#6f98ff;--soft:#161a21;--hero:#12161e;--amber:#f0b04a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 .wrap{max-width:1100px;margin:0 auto;padding:calc(clamp(16px,3vw,36px) + env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
@@ -46,13 +46,24 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--inc);outline-of
 .mnav{display:flex;align-items:center;gap:6px}
 .mnav button{width:44px;padding:0;font-size:20px}
 .mnav b{min-width:9.5em;text-align:center;font-size:16px;font-weight:600}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--soft);padding:4px;border-radius:14px;margin-bottom:18px}
+.tabs button{border:0;background:transparent;color:var(--mute);font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.dot{display:inline-block;min-width:22px;padding:0 6px;margin-left:8px;border-radius:11px;background:var(--amber);color:#1a1200;font-size:13px;line-height:22px}
+.dot.now{background:var(--brick);color:#fff}
+#low{font-size:15px;margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:12px;background:var(--panel)}
+#low.now{border-left-color:var(--brick)}
+#low a{color:var(--inc);font-weight:600;white-space:nowrap}
 #status{color:var(--mute);font-size:14px;margin:-8px 0 14px;min-height:0}
 </style>
+<nav class="tabs" aria-label="Sections"><button type="button" id="tabm" aria-pressed="true">Money</button><button type="button" id="tabk" aria-pressed="false">Stacks<span class="dot" id="kdot" hidden></span></button></nav>
+<p id="status"></p>
+<div id="vm">
 <header class="top">
   <h1>Money this month</h1>
   <div class="mnav"><button id="prev" aria-label="Previous month">‹</button><b id="mlabel"></b><button id="next" aria-label="Next month">›</button></div>
 </header>
-<p id="status"></p>
+<p id="low" hidden></p>
 
 <style>
 .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
@@ -280,13 +291,58 @@ input{width:100%;min-height:44px;font-size:16px;border:1px solid var(--rule);bor
   </div>
   <p id="bmsg" class="empty" role="status" style="margin-top:10px"></p>
 </section>
+</div>
+<style>
+#vk .read{margin-bottom:16px}
+#vk .big.due{color:#ff8a8f}
+#vk .read p{margin:0;font-size:15px;opacity:.85}
+#vk .pair small{font-size:13px;opacity:.65}
+.shead button{min-height:44px;font-size:14px;border-color:var(--rule);background:var(--soft)}
+.shead .go{background:var(--ink);border-color:var(--ink);color:var(--panel);font-weight:600}
+#kmsg{font-size:14px;color:var(--mute);margin:0 0 10px}#kmsg:empty{display:none}
+.stk{border-top:1px solid var(--line);padding:14px 0 12px}
+.stk .track{display:block;margin:10px 0 8px}
+.stk .gh small{margin-top:2px}
+.stk .tag{flex:none;font-size:14px;font-weight:600;padding:2px 10px;border-radius:12px;background:var(--soft)}
+.stk.soon .tag{background:var(--amber);color:#1a1200}.stk.now .tag{background:var(--brick);color:#fff}
+.stk.soon .track i{background:var(--amber)}.stk.now .track i{background:var(--brick)}
+.stk p{margin:0 0 10px;font-size:14px;color:var(--mute)}
+.stk .gops{padding:0;justify-content:flex-start}
+.stk .gops button{min-height:44px}
+.stk .gops button{flex:1 1 auto}
+.stk .gops .buy{flex:1 1 100%;background:var(--ink);border-color:var(--ink);color:var(--panel);font-weight:600}
+.kform{border-top:1px solid var(--line);padding:16px 0 14px}
+.kform h3{margin:0 0 12px;font-size:16px;font-weight:600}
+.kform .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;align-items:end}
+.kform summary{cursor:pointer;min-height:44px;padding:10px 0;font-size:14px;color:var(--inc);font-weight:500}
+.kform .hint{font-size:14px;color:var(--mute);margin:-4px 0 12px}
+.kform .err{color:var(--brick);font-size:14px;margin:10px 0 0;min-height:1.2em}
+</style>
+<main id="vk" hidden>
+  <header class="top"><h1>Stacks</h1></header>
+  <section class="panel read">
+    <span class="k" id="kk">Items to restock now</span>
+    <div class="big num" id="kdue" style="text-align:left">0</div>
+    <p id="ksub"></p>
+    <div class="pair">
+      <div><span id="kml">Spent this month</span><strong class="num" style="text-align:left" id="kspent">₹0</strong></div>
+      <div><span>Stack costs about</span><strong class="num" style="text-align:left" id="kmon">₹0</strong><small>a month</small></div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="shead"><h2 id="kt">Your stack</h2><div class="actions"><button type="button" id="kcopy">Copy shopping list</button><button type="button" class="go" id="kadd">Add item</button></div></div>
+    <p id="kmsg" role="status"></p>
+    <div id="knew"></div>
+    <div id="klist"></div>
+  </section>
+</main>
 <div id="toast" hidden><span id="tmsg"></span><button type="button" id="undo">Undo</button></div>
 
 </div>
 <script>
 {
 const IN=['Physiotherapy','S&C coaching','Salary','Other income'];
-const OUT=['Food & groceries','Eating out','Transport','Rent & bills','Phone & internet','Subscriptions','Gym & supplements','Business costs','Health','Shopping','Family & gifts','Other'];
+const OUT=['Food & groceries','Eating out','Transport','Rent & bills','Phone & internet','Subscriptions','Gym & supplements','Stacks','Business costs','Health','Shopping','Family & gifts','Other'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:0});
@@ -299,6 +355,7 @@ const dlab=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).t
 
 const KEY='ledger-v1';
 let all=[],month=today().slice(0,7),type='out',cat=OUT[0],editId=null,editCreated=0,q='',lastDel=null,toastT=0,loaded=true;
+let stacks=[],kf=null;
 let splits=[],view='person',part=null,sp=null;
 const newId=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const clean=x=>({id:String(x.id||newId()),type:x.type==='in'?'in':'out',amount:Math.round((Number(x.amount)||0)*100)/100,cat:String(x.cat||'Other'),note:String(x.note||'').slice(0,200),date:/^\d{4}-\d{2}-\d{2}$/.test(x.date)?x.date:today(),month:'',created:Number(x.created)||Date.now()});
@@ -345,10 +402,33 @@ function fromSheet(rows){
   });
   return out;
 }
-/* save entries and splits together: both are stored, or neither is */
-function commit(nAll,nSplits){
-  const a=all,b=splits;all=nAll;splits=nSplits;
-  if(!(saveSplits()&&saveAll())){all=a;splits=b;saveAll();saveSplits();return false}
+/* --- stacks: things bought again and again ---
+   lasts = days one pack lasts; size and daily are only kept if they were used to work that out.
+   last = date last bought, '' if never. base = {date, days}: days of supply at the start of that date,
+   so the countdown needs no daily ticking. Stored under its own key, like splits.
+   A purchase is a normal expense whose id starts stk:{item id}:, which survives backups and the Sheet. */
+const UKEY=KEY+'-stacks',KINDS=['Supplements','Grooming','Health','Other'],SCAT='Stacks',SOON=7;
+const isDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d);
+const plain=(v,n)=>String(v??'').replace(/["\\\u0000-\u001f]/g,'').trim().slice(0,n);
+const whole=v=>{const n=Math.floor(Number(v));return n>0?Math.min(n,3650):0};
+const cleanStk=x=>{x=x||{};const lasts=whole(x.lasts),last=isDate(x.last)?x.last:'',b=x.base||{};
+  return{id:String(x.id||newId()),name:plain(x.name,80)||'Item',kind:KINDS.includes(x.kind)?x.kind:'Other',store:plain(x.store,40),price:toNum(x.price),lasts,size:toNum(x.size),daily:toNum(x.daily),last,
+    base:!last?null:isDate(b.date)&&Number(b.days)>=0?{date:b.date,days:Math.floor(Number(b.days))}:{date:last,days:lasts},created:Number(x.created)||Date.now()}};
+function loadStacks(){
+  let raw=null;try{raw=localStorage.getItem(UKEY);const l=JSON.parse(raw||'[]');if(!Array.isArray(l))throw 0;return l.map(cleanStk)}
+  catch(e){try{if(raw)localStorage.setItem(UKEY+'-unreadable',raw)}catch(e2){}return null}
+}
+const saveStacks=()=>{try{localStorage.setItem(UKEY,JSON.stringify(stacks));return true}catch(e){return false}};
+/* In the Sheet an item is one amount-0 row, so the deployed script works unchanged. */
+const stkRow=s=>({id:'stack:'+s.id,type:'out',amount:0,cat:'Stack: '+s.name,note:JSON.stringify({k:s.kind,p:s.price,l:s.lasts,z:s.size,y:s.daily,s:s.store,t:s.last,b:s.base?s.base.date:'',a:s.base?s.base.days:0}),date:s.last||today(),created:s.created});
+const stksFromSheet=rows=>rows.filter(e=>String(e.id).startsWith('stack:')).flatMap(e=>{
+  try{const h=JSON.parse(e.note);return[{id:String(e.id).slice(6),name:String(e.cat).replace(/^Stack: /,''),kind:h.k,price:h.p,lasts:h.l,size:h.z,daily:h.y,store:h.s,last:h.t,base:{date:h.b,days:h.a},created:e.created}]}catch(err){return[]}});
+/* save entries, splits and stacks together: all are stored, or none is */
+function commit(nAll,nSplits,nStacks=stacks){
+  const a=all,b=splits,u=stacks;all=nAll;splits=nSplits;stacks=nStacks;
+  if(!(saveSplits()&&saveStacks()&&saveAll())){all=a;splits=b;stacks=u;saveAll();saveSplits();saveStacks();return false}
+  const hadU=new Set(u),nowU=new Set(stacks.map(x=>x.id));
+  stacks.forEach(x=>{if(!hadU.has(x))queueUp(stkRow(x))});u.forEach(x=>{if(!nowU.has(x.id))queueDel('stack:'+x.id)});
   const keep=new Set(all.map(x=>x.id)),had=new Set(a);
   all.forEach(x=>{if(!had.has(x))queueUp(x)});a.forEach(x=>{if(!keep.has(x.id))queueDel(x.id)});
   const ids=l=>l.flatMap(s=>sheetRows(s).map(x=>x.id)),hadS=new Set(b),now=new Set(ids(splits));
@@ -495,6 +575,113 @@ function renderSplits(){
   $('old').hidden=!done.length;$('oldt').textContent=`Settled · ${done.length}`;
   $('oldlist').innerHTML=done.map(occGroup).join('');
 }
+const dayNo=d=>{const [y,m,k]=d.split('-').map(Number);return Math.round(Date.UTC(y,m-1,k)/864e5)};
+const addDays=(d,n)=>new Date((dayNo(d)+n)*864e5).toISOString().slice(0,10);
+const nd=n=>n===1?'1 day':n+' days';
+const leftOn=(s,d)=>s.base.days-(dayNo(d)-dayNo(s.base.date));
+function stkState(s){
+  if(!s.last)return{k:'none',txt:'Not bought yet',left:null};
+  if(!s.lasts)return{k:'ok',txt:'No countdown',left:null};
+  const left=leftOn(s,today());
+  return{k:left<=0?'now':left<=SOON?'soon':'ok',txt:left<0?`Ran out ${nd(-left)} ago`:!left?'Runs out today':nd(left)+' left',left,by:addDays(today(),left)};
+}
+const stkPaid=s=>all.filter(r=>r.id.startsWith('stk:'+s.id+':'));
+const stkList=()=>stacks.map(s=>[s,stkState(s)]).sort((a,b)=>(a[1].left??(a[1].k==='ok'?1e5:1e6))-(b[1].left??(b[1].k==='ok'?1e5:1e6))||a[0].name.localeCompare(b[0].name));
+const blankItem=(o={})=>({mode:'add',id:'',name:'',kind:KINDS[0],store:'',price:'',lasts:'',size:'',daily:'',log:true,date:today(),calc:false,...o});
+function openStk(mode,s){
+  const n=v=>v?String(v):'',exact=s&&s.size&&s.daily;
+  kf=mode==='buy'?{mode,id:s.id,price:n(s.price),date:today()}
+    :mode==='left'?{mode,id:s.id,left:String(exact?r2(Math.max(0,leftOn(s,today()))*s.daily):Math.max(0,leftOn(s,today())))}
+    :mode==='edit'?{mode,id:s.id,name:s.name,kind:s.kind,store:s.store,price:n(s.price),lasts:n(s.lasts),size:n(s.size),daily:n(s.daily),calc:!!exact}
+    :blankItem();
+  $('kmsg').textContent='';renderStacks();focusStk();
+}
+function focusStk(){const el=document.querySelector('#vk .kform input');if(el){el.focus({preventScroll:true});el.closest('.kform').scrollIntoView({behavior:'smooth',block:'nearest'})}}
+function stkForm(){
+  const f=kf,s=stacks.find(y=>y.id===f.id),x=(k,l,a='')=>`<label>${l}<input data-f="${k}" value="${esc(f[k])}" ${a}></label>`;
+  const dec='inputmode="decimal" placeholder="0"',dt=`type="date" max="${today()}"`;let h,go;
+  if(f.mode==='buy'){go='Log expense';h=`<h3>Bought ${esc(s.name)} again</h3><div class="g2">${x('price','Paid, ₹',dec)}${x('date','On',dt)}</div>${s.lasts?`<p class="hint">Adds ${nd(s.lasts)} to what you have left.</p>`:''}`}
+  else if(f.mode==='left'){go='Save';h=`<h3>How much ${esc(s.name)} is left?</h3>${x('left',s.size&&s.daily?`Amount left (a full pack is ${s.size})`:'Days left',dec)}`}
+  else{
+    go=f.mode==='add'?'Add to stack':'Save changes';
+    h=`<h3>${f.mode==='add'?'Add to your stack':'Edit '+esc(s.name)}</h3>${x('name','What is it','placeholder="e.g. creatine 250g, leave-in" maxlength="80"')}
+    <div class="chips" role="group" aria-label="Type">${KINDS.map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===f.kind}">${k}</button>`).join('')}</div>
+    <div class="g2">${x('price','Price, ₹',dec)}${x('lasts','Lasts, in days','inputmode="numeric" placeholder="e.g. 30"')}</div>
+    <details ${f.calc?'open':''}><summary>Not sure how long? Work it out</summary><div class="g2">${x('size','Pack size','inputmode="decimal" placeholder="e.g. 250"')}${x('daily','Use per day','inputmode="decimal" placeholder="e.g. 5"')}</div></details>
+    ${x('store','Where you buy it','placeholder="e.g. Nykaa, chemist" maxlength="40"')}
+    ${f.mode==='add'?`<label class="check"><input type="checkbox" data-f="log" ${f.log?'checked':''}><span>I've bought it. Log it as an expense</span></label><div data-box="date" ${f.log?'':'hidden'}>${x('date','Bought on',dt)}</div>`:''}`;
+  }
+  return `<form class="kform" autocomplete="off">${h}<div class="actions"><button class="save">${go}</button><button type="button" data-z="cancel">${f.mode==='add'&&stacks.length?'Done':'Cancel'}</button></div><p class="err" role="alert"></p></form>`;
+}
+function stkCard(s,st){
+  const paid=stkPaid(s),k=`data-id="${esc(s.id)}"`,pct=st.left==null?0:Math.max(0,Math.min(100,st.left/Math.max(1,s.lasts,s.base.days)*100));
+  const info=[[s.price?rs(s.price):'No price',s.lasts?`lasts ${nd(s.lasts)}`:''],s.last?[`Bought ${slab(s.last)}`,st.by?`restock by ${slab(st.by)}`:'']:[],paid.length>1?[`Bought ${paid.length} times`,`${rs(paid.reduce((a,r)=>a+r.amount,0))} in total`]:[]];
+  return `<div class="stk ${st.k}"><div class="gh"><b>${esc(s.name)}<small>${esc([s.kind,s.store].filter(Boolean).join(' · '))}</small></b><span class="tag">${st.txt}</span></div>
+    ${st.left==null?'<div style="height:8px"></div>':`<span class="track" aria-hidden="true"><i style="width:${pct.toFixed(1)}%"></i></span>`}
+    <p>${info.map(l=>l.filter(Boolean).join(' · ')).filter(Boolean).join('<br>')}</p>
+    ${kf&&kf.id===s.id?stkForm():`<div class="gops"><button type="button" class="buy" data-z="buy" ${k}>Bought</button>${st.left==null?'':`<button type="button" data-z="left" ${k}>Fix days left</button>`}<button type="button" data-z="edit" ${k}>Edit</button><button type="button" data-z="del" ${k}>Remove</button></div>`}</div>`;
+}
+function renderStacks(){
+  if(kf&&kf.id&&!stacks.some(s=>s.id===kf.id))kf=null;
+  if(!stacks.length&&!kf)kf=blankItem();
+  const l=stkList(),now=l.filter(x=>x[1].k==='now'),soon=l.filter(x=>x[1].k==='soon'),due=now.concat(soon),next=l.find(x=>x[1].left>SOON),cur=today().slice(0,7);
+  const cost=due.reduce((a,[s])=>a+s.price,0),part=stacks.filter(s=>!(s.price&&s.lasts)).length;
+  $('kdue').textContent=now.length;$('kdue').classList.toggle('due',!!now.length);
+  $('kk').textContent=now.length===1?'Item to restock now':'Items to restock now';
+  $('ksub').textContent=!l.length?'Add the things you buy again and again, and see when each runs out.':due.length?`${soon.length?`${soon.length}${now.length?' more':''} within a week.`:'Nothing else runs out this week.'}${cost?` Restocking these costs about ${rs(cost)}.`:''}`:next?`Next to run out: ${next[0].name}, in ${nd(next[1].left)}.`:'Nothing is counting down yet.';
+  $('kml').textContent='Spent in '+mlab(cur,{month:'long'});
+  $('kspent').textContent=rs(all.filter(r=>r.type==='out'&&r.cat===SCAT&&r.month===cur).reduce((a,r)=>a+r.amount,0));
+  $('kmon').textContent=rs(Math.round(stacks.reduce((a,s)=>a+(s.lasts?s.price*30/s.lasts:0),0)));
+  $('kt').textContent=`Your stack · ${l.length}`;
+  $('kadd').hidden=!!kf&&kf.mode==='add';$('kcopy').hidden=!l.length;
+  $('knew').innerHTML=kf&&kf.mode==='add'?stkForm():'';
+  $('klist').innerHTML=l.map(([s,st])=>stkCard(s,st)).join('')+(l.length&&part?`<p class="empty" style="margin-top:12px">${part===1?'1 item has':part+' items have'} no price or no number of days, so the monthly cost leaves ${part===1?'it':'them'} out.</p>`:'');
+  $('kdot').hidden=!due.length;$('kdot').textContent=due.length;$('kdot').classList.toggle('now',!!now.length);
+  $('low').hidden=!due.length;$('low').classList.toggle('now',!!now.length);
+  $('low').innerHTML=due.length?`${esc(due.slice(0,3).map(([s,x])=>`${s.name}: ${x.txt.toLowerCase()}`).join('. '))}${due.length>3?`, and ${due.length-3} more`:''}. <a href="#stacks">Open Stacks</a>`:'';
+}
+const stkTx=(s,amount,date)=>fix({id:'stk:'+s.id+':'+newId(),type:'out',amount,cat:SCAT,note:s.name+(s.store?' · '+s.store:''),date,month:'',created:Date.now()});
+function saveStk(){
+  const f=kf,old=stacks.find(x=>x.id===f.id),t=today();
+  const bad=(k,m)=>{document.querySelector('#vk .err').textContent=m;const el=k&&document.querySelector(`#vk [data-f=${k}]`);if(el)el.focus()};
+  const typed=k=>String(f[k]??'').trim()!=='',price=toNum(f.price),date=f.date||t;
+  if(typed('price')&&!price)return bad('price','Enter the price as a number.');
+  if(f.date&&date>t)return bad('date','That date is in the future.');
+  let next,tx=null,txt;
+  if(f.mode==='left'){
+    const v=Number(String(f.left).replace(/[,\s]/g,''));
+    if(!typed('left')||!(v>=0))return bad('left','Enter a number. Use 0 if it is finished.');
+    next={...old,base:{date:t,days:Math.floor((old.size&&old.daily?v/old.daily:v)+1e-6)}};txt=`${old.name} updated`;
+  }else if(f.mode==='buy'){
+    if(!price)return bad('price','Enter what you paid.');
+    /* what is left carries over; a purchase from before the last count is simply added to it */
+    const back=old.base&&date<old.base.date;
+    next={...old,price,last:old.last>date?old.last:date,base:back?{date:old.base.date,days:old.base.days+old.lasts}:{date,days:(old.base?Math.max(0,leftOn(old,date)):0)+old.lasts}};
+    tx=stkTx(next,price,date);txt=`Logged ${rs(price)} · ${old.name}`;
+  }else{
+    const v={name:plain(f.name,80),kind:f.kind,store:plain(f.store,40),price,lasts:whole(f.lasts),size:toNum(f.size),daily:toNum(f.daily)};
+    if(!v.name)return bad('name','Give it a name.');
+    if(typed('lasts')&&!v.lasts)return bad('lasts','Enter the days as a whole number, or leave it empty.');
+    if(!(v.size&&v.daily))v.size=v.daily=0;
+    if(old){
+      next={...old,...v,base:old.base&&{date:old.base.date,days:old.base.date===old.last?Math.max(0,old.base.days+v.lasts-old.lasts):old.base.days}};
+      txt=`${v.name} updated`;
+    }else{
+      if(f.log&&!price)return bad('price','Add the price so it can be logged as an expense.');
+      next={id:newId(),...v,last:f.log?date:'',base:f.log?{date,days:v.lasts}:null,created:Date.now()};
+      if(f.log)tx=stkTx(next,price,date);
+      txt=`Added ${v.name}`+(tx?` · ${rs(price)} logged`:'');
+    }
+  }
+  kf=f.mode==='add'?blankItem({kind:f.kind,store:f.store,log:f.log,date}):null;
+  if(!commit(tx?all.concat(tx):all,splits,put(stacks,next.id,next))){kf=f;renderStacks();return bad('','Couldn\'t save. Phone storage may be full or blocked.')}
+  if(kf)focusStk();
+  toast(txt,{u:[next.id,old||null],t:tx?[tx.id,null]:null});
+}
+function showView(){
+  const k=location.hash==='#stacks';
+  $('vm').hidden=k;$('vk').hidden=!k;$('tabm').setAttribute('aria-pressed',!k);$('tabk').setAttribute('aria-pressed',k);
+}
 function sum(rows,t){return rows.filter(r=>r.type===t).reduce((a,r)=>a+r.amount,0)}
 function byCat(rows,t,cats){const m={};rows.filter(r=>r.type===t).forEach(r=>m[r.cat]=(m[r.cat]||0)+r.amount);return Object.entries(m).sort((a,b)=>b[1]-a[1]).filter(e=>cats.includes(e[0])||e[1])}
 function bars(el,entries,total,emptyTxt){
@@ -504,7 +691,7 @@ function bars(el,entries,total,emptyTxt){
 }
 const mark=r=>splits.some(s=>s.tx===r.id)?'your share of a split':'';
 function render(){
-  renderSplits();
+  renderSplits();renderStacks();
   $('mlabel').textContent=mlab(month);
   const rows=all.filter(r=>r.month===month);
   const tin=sum(rows,'in'),tout=sum(rows,'out'),left=tin-tout;
@@ -572,8 +759,8 @@ $('list').addEventListener('click',async e=>{
   }
 });
 $('undo').addEventListener('click',()=>{
-  if(!lastDel)return;const {t,s}=lastDel;lastDel=null;$('toast').hidden=true;
-  if(!commit(t?put(all,t[0],t[1]):all,s?put(splits,s[0],s[1]):splits))splitFail();
+  if(!lastDel)return;const {t,s,u}=lastDel;lastDel=null;$('toast').hidden=true;
+  if(!commit(t?put(all,t[0],t[1]):all,s?put(splits,s[0],s[1]):splits,u?put(stacks,u[0],u[1]):stacks))splitFail();
 });
 function download(name,text,mime){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;
@@ -582,14 +769,14 @@ function download(name,text,mime){
 const markBackup=()=>{try{localStorage.setItem(KEY+'-lastbackup',today())}catch(e){}safeUI()};
 $('exp').addEventListener('click',async()=>{
   const name=`ledger-backup-${today()}.txt`;
-  const text=JSON.stringify({app:'pocket-ledger',version:1,saved:new Date().toISOString(),entries:all,splits},null,1);
+  const text=JSON.stringify({app:'pocket-ledger',version:1,saved:new Date().toISOString(),entries:all,splits,stacks},null,1);
   let file=null;try{file=new File([text],name,{type:'text/plain'})}catch(e){}
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title:'Ledger backup'});markBackup();$('bmsg').textContent=`Backup of ${all.length} entries${splits.length?` and ${splits.length} split${splits.length>1?'s':''}`:''} shared.`;return}
+    try{await navigator.share({files:[file],title:'Ledger backup'});markBackup();$('bmsg').textContent=`Backup of ${backedUp()} shared.`;return}
     catch(e){if(e&&e.name==='AbortError'){$('bmsg').textContent='Backup cancelled.';return}}
   }
   download(name,text,'text/plain');markBackup();
-  $('bmsg').textContent=`Backup of ${all.length} entries${splits.length?` and ${splits.length} split${splits.length>1?'s':''}`:''} saved to your Downloads folder.`;
+  $('bmsg').textContent=`Backup of ${backedUp()} saved to your Downloads folder.`;
 });
 $('csv').addEventListener('click',()=>{
   const q2=s=>`"${String(s).replace(/"/g,'""')}"`;
@@ -607,15 +794,22 @@ function mergeSplits(list){
   const added=list.map(cleanSplit).filter(x=>x.people.length&&!have.has(x.id)&&have.add(x.id));
   splits=splits.concat(added);return added;
 }
-const restored=(n,m)=>[n?`${n} entr${n>1?'ies':'y'}`:'',m?`${m} split${m>1?'s':''}`:''].filter(Boolean).join(' and ');
+function mergeStacks(list){
+  const have=new Set(stacks.map(x=>x.id));
+  const added=list.map(cleanStk).filter(x=>!have.has(x.id)&&have.add(x.id));
+  stacks=stacks.concat(added);if(added.length&&kf&&kf.mode==='add'&&!kf.name)kf=null;return added;
+}
+const listed=l=>l.length>1?l.slice(0,-1).join(', ')+' and '+l[l.length-1]:l.join('');
+const restored=(n,m,k)=>listed([n?`${n} entr${n>1?'ies':'y'}`:'',m?`${m} split${m>1?'s':''}`:'',k?`${k} stack item${k>1?'s':''}`:''].filter(Boolean));
+const backedUp=()=>restored(all.length,splits.length,stacks.length)||'0 entries';
 $('impbtn').addEventListener('click',()=>$('imp').click());
 $('imp').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{
     const j=JSON.parse(await f.text());const list=Array.isArray(j)?j:j.entries;
     if(!Array.isArray(list))throw 0;
-    const added=mergeIn(list),addS=mergeSplits(!Array.isArray(j)&&Array.isArray(j.splits)?j.splits:[]);if(!saveAll()||!saveSplits())throw 0;added.forEach(queueUp);addS.forEach(x=>sheetRows(x).forEach(queueUp));render();
-    $('bmsg').textContent=added.length||addS.length?`Restored ${restored(added.length,addS.length)}. Entries already on this phone were kept.`:'Nothing new in that backup — everything was already here.';
+    const added=mergeIn(list),addS=mergeSplits(!Array.isArray(j)&&Array.isArray(j.splits)?j.splits:[]),addU=mergeStacks(!Array.isArray(j)&&Array.isArray(j.stacks)?j.stacks:[]);if(!saveAll()||!saveSplits()||!saveStacks())throw 0;addU.forEach(x=>queueUp(stkRow(x)));added.forEach(queueUp);addS.forEach(x=>sheetRows(x).forEach(queueUp));render();
+    $('bmsg').textContent=added.length||addS.length||addU.length?`Restored ${restored(added.length,addS.length,addU.length)}. Entries already on this phone were kept.`:'Nothing new in that backup — everything was already here.';
   }catch(err){$('bmsg').textContent='That file isn\'t a backup from this app.'}
 });
 
@@ -685,7 +879,7 @@ $('ssave').addEventListener('click',async()=>{
   try{
     await call({url,key},{op:'ping'});
     sync={url,key,last:0};storeSync();
-    all.concat(splits.flatMap(sheetRows)).forEach(r=>{outbox.up[r.id]=r});saveOut();
+    all.concat(splits.flatMap(sheetRows),stacks.map(stkRow)).forEach(r=>{outbox.up[r.id]=r});saveOut();
     $('smsg').textContent=all.length?`Connected. Copying your ${all.length} entries to the Sheet…`:'Connected. New entries will be copied to your Sheet automatically.';
     await flush();if(!lastErr&&all.length)$('smsg').textContent=`Connected. All ${all.length} entries are in your Sheet.`;
   }catch(e){
@@ -693,16 +887,16 @@ $('ssave').addEventListener('click',async()=>{
   }finally{$('ssave').disabled=false;safeUI()}
 });
 $('snow').addEventListener('click',async()=>{
-  all.concat(splits.flatMap(sheetRows)).forEach(r=>{if(!outbox.up[r.id])outbox.up[r.id]=r});saveOut();
+  all.concat(splits.flatMap(sheetRows),stacks.map(stkRow)).forEach(r=>{if(!outbox.up[r.id])outbox.up[r.id]=r});saveOut();
   $('smsg').textContent='Syncing…';lastErr='';await flush();
   if(!lastErr)$('smsg').textContent=`Synced ${ago(sync&&sync.last)}.`;
 });
 $('srest').addEventListener('click',async()=>{
   if(!sync)return;$('smsg').textContent='Fetching from your Sheet…';
   try{
-    const j=await call(sync,{op:'list'}),got=Array.isArray(j.entries)?j.entries:[];const added=mergeIn(got.filter(x=>!String(x.id).startsWith('split:'))),addS=mergeSplits(fromSheet(got));
-    saveAll();saveSplits();render();safeUI();
-    $('smsg').textContent=added.length||addS.length?`Restored ${restored(added.length,addS.length)} from your Sheet.`:'Nothing missing — this phone already has everything in the Sheet.';
+    const j=await call(sync,{op:'list'}),got=Array.isArray(j.entries)?j.entries:[];const added=mergeIn(got.filter(x=>!/^(split|stack):/.test(String(x.id)))),addS=mergeSplits(fromSheet(got)),addU=mergeStacks(stksFromSheet(got));
+    saveAll();saveSplits();saveStacks();render();safeUI();
+    $('smsg').textContent=added.length||addS.length||addU.length?`Restored ${restored(added.length,addS.length,addU.length)} from your Sheet.`:'Nothing missing — this phone already has everything in the Sheet.';
   }catch(e){$('smsg').textContent='Couldn\'t reach your Sheet. Check your internet and try again.'}
 });
 let discArm=0;
@@ -737,6 +931,35 @@ $('splits').addEventListener('submit',e=>{
   const p=s.people[part.i],v=toNum(part.v);if(!v){$('partamt').focus();return}
   setPaid(s,part.i,Math.min(p.amt,p.paid+v),`Recorded ${rs(Math.min(v,due(p)))} · ${p.n}`);
 });
+$('tabm').addEventListener('click',()=>{location.hash='money'});
+$('tabk').addEventListener('click',()=>{location.hash='stacks'});
+window.addEventListener('hashchange',()=>{showView();if(location.hash==='#backup')$('backup').scrollIntoView();else window.scrollTo(0,0)});
+$('kadd').addEventListener('click',()=>openStk('add'));
+$('vk').addEventListener('click',e=>{
+  const c=e.target.closest('[data-k]');
+  if(c){kf.kind=c.dataset.k;document.querySelectorAll('#vk [data-k]').forEach(b=>b.setAttribute('aria-pressed',b===c));return}
+  const b=e.target.closest('[data-z]');if(!b)return;
+  if(b.dataset.z==='cancel'){kf=null;return renderStacks()}
+  const s=stacks.find(x=>x.id===b.dataset.id);if(!s)return;
+  if(b.dataset.z==='del'){if(commit(all,splits,put(stacks,s.id,null)))toast(`Removed ${s.name}. Its expenses stay`,{u:[s.id,s]});else splitFail()}
+  else openStk(b.dataset.z,s);
+});
+$('vk').addEventListener('input',e=>{
+  const k=e.target.dataset.f;if(!k||!kf)return;
+  const at=n=>document.querySelector(`#vk [data-f=${n}]`);
+  kf[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;
+  if(k==='log')document.querySelector('#vk [data-box=date]').hidden=!kf.log;
+  if(k==='size'||k==='daily'){kf.calc=true;const z=toNum(kf.size),y=toNum(kf.daily);if(z&&y)at('lasts').value=kf.lasts=String(whole(z/y+1e-6)||'')}
+  if(k==='lasts'&&(kf.size||kf.daily))at('size').value=at('daily').value=kf.size=kf.daily='';
+});
+$('vk').addEventListener('submit',e=>{e.preventDefault();if(kf)saveStk()});
+$('kcopy').addEventListener('click',async()=>{
+  const due=stkList().filter(x=>x[1].k==='now'||x[1].k==='soon');
+  if(!due.length){$('kmsg').textContent='Nothing to restock this week.';return}
+  const total=due.reduce((a,[s])=>a+s.price,0);
+  const txt='Restock list\n'+due.map(([s,st])=>`• ${s.name}${s.store?` (${s.store})`:''}: ${s.price?rs(s.price):'no price'}, ${st.txt.toLowerCase()}`).join('\n')+(total?`\nTotal about ${rs(total)}`:'');
+  try{await navigator.clipboard.writeText(txt);$('kmsg').textContent='Shopping list copied.'}catch(err){$('kmsg').textContent='Copy isn\'t allowed here.'}
+});
 $('copy').addEventListener('click',async()=>{
   const rows=all.filter(r=>r.month===month),tin=sum(rows,'in'),tout=sum(rows,'out');
   const ins=byCat(rows,'in',[]).map(([c,v])=>`${c} ${rs(v)}`).join(', ')||'none';
@@ -750,10 +973,12 @@ if(got===null){$('status').textContent='Saved entries couldn\'t be read on this 
 else all=got;
 const gotS=loadSplits();
 if(gotS)splits=gotS;else{$('status').textContent='Saved splits couldn\'t be read. Your entries are fine. Restore the splits from a backup below.';$('status').dataset.fixed='1'}
-$('date').value=today();chips();render();
-window.addEventListener('storage',e=>{if(e.key===PKEY){const g=loadSplits();if(g){splits=g;render()}}if(e.key===KEY){const g=loadAll();if(g){all=g;render()}}});
+const gotU=loadStacks();
+if(gotU)stacks=gotU;else{$('status').textContent='Saved stacks couldn\'t be read. Your entries are fine. Restore the stacks from a backup in Money.';$('status').dataset.fixed='1'}
+$('date').value=today();chips();render();showView();
+window.addEventListener('storage',e=>{if(e.key===UKEY){const g=loadStacks();if(g){stacks=g;render()}}if(e.key===PKEY){const g=loadSplits();if(g){splits=g;render()}}if(e.key===KEY){const g=loadAll();if(g){all=g;render()}}});
 window.addEventListener('online',flush);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')flush()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){flush();if(!kf)renderStacks()}});
 (async()=>{try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}safeUI();flush()})();
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
